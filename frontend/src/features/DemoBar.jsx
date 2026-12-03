@@ -30,6 +30,7 @@ export default function DemoBar({
   boutonsTrafic,
   boutonsService,
   boutonsRetard,
+  boutonsHoraires,
   boutonsPluie,
   boutonsGym,
   boutonsRetourMeaux,
@@ -61,6 +62,7 @@ export default function DemoBar({
       </ul>
       <GroupeSimple boutons={boutonsService} />
       <GroupeSimple boutons={boutonsRetard} />
+      <GroupeSimple boutons={boutonsHoraires} />
       <GroupeSimple boutons={boutonsPluie} icone={<Icon name="goutte" size={14} />} />
       <GroupeSimple boutons={boutonsGym} icone={<Icon name="haltere" size={14} />} />
       <GroupeSimple boutons={boutonsRetourMeaux} icone={<Icon name="train" size={14} />} />
@@ -82,6 +84,7 @@ DemoBar.propTypes = {
   boutonsTrafic: boutonsShape,
   boutonsService: boutonsShape,
   boutonsRetard: boutonsShape,
+  boutonsHoraires: boutonsShape,
   boutonsPluie: boutonsShape,
   boutonsGym: boutonsShape,
   boutonsRetourMeaux: boutonsShape,

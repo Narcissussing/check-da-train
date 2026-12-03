@@ -1,3 +1,4 @@
+import MentionEstimee from '../../components/MentionEstimee'
 import PropTypes from 'prop-types'
 import Icon from '../../components/Icon/Icon'
 import WalkFigure from './WalkFigure'
@@ -37,7 +38,7 @@ export default function BusRowRetour({ bus, ouvert, onToggle, maintenant, sortie
           )}
 
           <strong className="bus-option-heure bus-rentre-heure bvo-c3 bvo-r1">
-            {bus.departFormate}
+            {bus.departFormate}<MentionEstimee visible={bus.source === 'estimated'} />
             {bus.retardHayette > 0 && <em className="bus-retard">+{bus.retardHayette}</em>}
           </strong>
           <small className="bus-vers-onair-compte bvo-c3 bvo-r2">
@@ -45,13 +46,15 @@ export default function BusRowRetour({ bus, ouvert, onToggle, maintenant, sortie
           </small>
 
           <span className="bus-option-arret bvo-c4 bvo-r1">Meaux</span>
-          <span className="bus-vers-onair-arrivee bvo-c4 bvo-r2">
-            <Icon name="train" size={13} /> {bus.arriveeFormatee}
-          </span>
+          {bus.arriveeFormatee && (
+            <span className="bus-vers-onair-arrivee bvo-c4 bvo-r2">
+              <Icon name="train" size={13} /> {bus.arriveeFormatee}<MentionEstimee visible={bus.arriveeEstimee} />
+            </span>
+          )}
         </div>
 
         <div className="bus-rentre-anim bus-rentre-anim-compte">
-          <BusDepartSalle cible={bus.momentArretSalle} maintenant={maintenant} />
+          <BusDepartSalle cible={bus.momentArretSalle} estime={bus.source === 'estimated'} maintenant={maintenant} />
         </div>
       </button>
     </li>

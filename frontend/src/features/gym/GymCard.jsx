@@ -1,3 +1,4 @@
+import MentionEstimee from '../../components/MentionEstimee'
 import { useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
 import Icon from '../../components/Icon/Icon'
@@ -16,10 +17,9 @@ function ColonneUnique({ sousCreneau }) {
         <div className="gym-sous-stack" data-champ="depart">
           <div className="gym-sous gym-sous-active">
             <span>Départ</span>
-            <strong>{s.depart.heureFormatee}</strong>
-            {s.depart.estime && <small className="gym-estime gym-estime-ligne">estimé</small>}
+            <strong>{s.depart.heureFormatee}<MentionEstimee visible={s.depart.estime} /></strong>
             <small className="gym-col-train">
-              {s.aller.heureFormatee}
+              {s.aller.heureFormatee}<MentionEstimee visible={s.aller.estime} />
               {s.aller.ecartMinutes >= 3 && <span className="gym-retard">+{s.aller.ecartMinutes}min</span>}
               <Icon name="train" size={13} />
             </small>
@@ -39,11 +39,10 @@ function ColonneUnique({ sousCreneau }) {
         <div className="gym-sous-stack" data-champ="retour">
           <div className="gym-sous gym-sous-active">
             <span>{s.procheDuMax ? 'Partir avant' : 'Retour'}</span>
-            <strong>{s.departSalleFormatee}</strong>
-            {s.retour.estime && <small className="gym-estime gym-estime-ligne">estimé</small>}
+            <strong>{s.departSalleFormatee}<MentionEstimee visible={s.retour.estime} /></strong>
             <small className="gym-col-train">
               <Icon name="train" size={13} />
-              {s.retour.heureFormatee}
+              {s.retour.heureFormatee}<MentionEstimee visible={s.retour.estime} />
               {s.retour.ecartMinutes >= 3 && <span className="gym-retard">+{s.retour.ecartMinutes}min</span>}
             </small>
           </div>
@@ -66,9 +65,10 @@ export default function GymCard({
   gymCacheAujourdhui,
   estDimancheAujourdhui,
   gymVerrouilleActif,
+  sourcesHoraires,
 }) {
   const rotation = useGymRotation(trajetsGym)
-  const lock = useGymLock({ trajetsGymTous, gymVerrouilleActif })
+  const lock = useGymLock({ trajetsGymTous, gymVerrouilleActif, sourcesHoraires })
   const popup = useDisclosure()
   const premierRetour = departsRetourEntete?.[0]
 
@@ -117,14 +117,14 @@ export default function GymCard({
                 size={15}
                 temperature={meteoMeaux.current.temperature_2m}
               />
-              Meaux {Math.round(meteoMeaux.current.temperature_2m)}°
+              <span className="meaux-meteo-ville">Meaux</span> {Math.round(meteoMeaux.current.temperature_2m)}°
             </span>
           )}
 
           {premierRetour ? (
             <span className={`meaux-retour${premierRetour.retardNiveau ? ` meaux-retour-${premierRetour.retardNiveau}` : ''}`}>
               <Icon name="train" size={13} />
-              {premierRetour.heureFormatee}
+              {premierRetour.heureFormatee}<MentionEstimee visible={premierRetour.estime} />
               {premierRetour.ponctualiteLibelle && (
                 <span className="meaux-retour-ponct">{premierRetour.ponctualiteLibelle}</span>
               )}
@@ -192,10 +192,9 @@ export default function GymCard({
                                 className={`gym-sous${estActive && j === rotation.indexSous ? ' gym-sous-active' : ''}`}
                               >
                                 <span>Départ</span>
-                                <strong>{s.depart.heureFormatee}</strong>
-                                {s.depart.estime && <small className="gym-estime gym-estime-ligne">estimé</small>}
+                                <strong>{s.depart.heureFormatee}<MentionEstimee visible={s.depart.estime} /></strong>
                                 <small className="gym-col-train">
-                                  {s.aller.heureFormatee}
+                                  {s.aller.heureFormatee}<MentionEstimee visible={s.aller.estime} />
                                   {s.aller.ecartMinutes >= 3 && <span className="gym-retard">+{s.aller.ecartMinutes}min</span>}
                                   <Icon name="train" size={13} />
                                 </small>
@@ -227,11 +226,10 @@ export default function GymCard({
                                 className={`gym-sous${estActive && j === rotation.indexSous ? ' gym-sous-active' : ''}`}
                               >
                                 <span>{s.procheDuMax ? 'Partir avant' : 'Retour'}</span>
-                                <strong>{s.departSalleFormatee}</strong>
-                                {s.retour.estime && <small className="gym-estime gym-estime-ligne">estimé</small>}
+                                <strong>{s.departSalleFormatee}<MentionEstimee visible={s.retour.estime} /></strong>
                                 <small className="gym-col-train">
                                   <Icon name="train" size={13} />
-                                  {s.retour.heureFormatee}
+                                  {s.retour.heureFormatee}<MentionEstimee visible={s.retour.estime} />
                                   {s.retour.ecartMinutes >= 3 && <span className="gym-retard">+{s.retour.ecartMinutes}min</span>}
                                 </small>
                               </div>
@@ -256,7 +254,7 @@ export default function GymCard({
                     <Icon name={iconeVerdict(t.meteo.verdicts)} size={12} />
                     <span className="gym-alternative-meteo">{t.meteo.resumeSansEmoji}</span>
                     <span className="gym-alternative-heures">
-                      {t.depart.heureFormatee} → {t.departSalleFormatee}
+                      {t.depart.heureFormatee}<MentionEstimee visible={t.depart.estime} /> → {t.departSalleFormatee}<MentionEstimee visible={t.retour.estime} />
                     </span>
                     <span className="gym-alternative-duree">{t.dureeFormatee}</span>
                   </li>
@@ -292,6 +290,7 @@ GymCard.propTypes = {
   trajetsGymTous: PropTypes.array,
   gymCacheAujourdhui: PropTypes.bool,
   estDimancheAujourdhui: PropTypes.bool,
+  sourcesHoraires: PropTypes.object,
   gymVerrouilleActif: PropTypes.shape({
     allerHeure: PropTypes.string,
     retourHeure: PropTypes.string,

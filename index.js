@@ -168,8 +168,8 @@ function phaseService(heureParis) {
 }
 
 function statutService(departs, disponible, phase) {
-  if (!disponible) return "indisponible";
   if (departs.length > 0) return "ok";
+  if (!disponible) return "indisponible";
 
   return phase === "actif" ? "attente" : phase;
 }
@@ -292,7 +292,7 @@ const LABELS_GYM_DEMO = {
   retard: "Gym : retard",
 };
 
-function creerTrainsGymDemo(scenario) {
+function creerTrainsGymDemo(scenario, source = "live") {
   // Arrondi à la minute (pas Date.now() brut) pour que deux requêtes
   // rapprochées (ex. deux appareils à quelques secondes d'écart) voient
   // des trains démo identiques, sinon une sélection verrouillée (identifiée
@@ -315,6 +315,7 @@ function creerTrainsGymDemo(scenario) {
 
   const convertir = (visites) =>
     extraireDeparts({
+      source,
       Siri: {
         ServiceDelivery: {
           StopMonitoringDelivery: [{ MonitoredStopVisit: visites }],
@@ -399,10 +400,12 @@ function construireBoutonsDemo(
   pluieDemoActif,
   gymDemoActif,
   retourMeauxDemoActif,
+  horairesDemoActif,
 ) {
   const boutonsMeteo = Object.keys(SCENES_METEO_DEMO).map((cle) => {
     const actif = meteoDemoActif === cle;
     const params = new URLSearchParams({ demo: "1" });
+    if (horairesDemoActif) params.set("horaires", "estimes");
     if (!actif) params.set("meteo", cle);
     if (traficDemoActif) params.set("trafic", traficDemoActif);
     if (serviceDemoActif) params.set("service", serviceDemoActif);
@@ -423,6 +426,7 @@ function construireBoutonsDemo(
   const boutonsTrafic = NIVEAUX_TRAFIC_DEMO.map((cle) => {
     const actif = traficDemoActif === cle;
     const params = new URLSearchParams({ demo: "1" });
+    if (horairesDemoActif) params.set("horaires", "estimes");
     if (meteoDemoActif) params.set("meteo", meteoDemoActif);
     if (!actif) {
       params.set("trafic", cle);
@@ -446,6 +450,7 @@ function construireBoutonsDemo(
   const boutonsService = PHASES_SERVICE_DEMO.map((cle) => {
     const actif = serviceDemoActif === cle;
     const params = new URLSearchParams({ demo: "1" });
+    if (horairesDemoActif) params.set("horaires", "estimes");
     if (meteoDemoActif) params.set("meteo", meteoDemoActif);
     if (traficDemoActif) params.set("trafic", traficDemoActif);
     if (!actif) params.set("service", cle);
@@ -464,6 +469,7 @@ function construireBoutonsDemo(
   const boutonsRetard = NIVEAUX_RETARD_DEMO.map((cle) => {
     const actif = retardDemoActif === cle;
     const params = new URLSearchParams({ demo: "1" });
+    if (horairesDemoActif) params.set("horaires", "estimes");
     if (meteoDemoActif) params.set("meteo", meteoDemoActif);
     if (traficDemoActif) params.set("trafic", traficDemoActif);
     if (serviceDemoActif) params.set("service", serviceDemoActif);
@@ -482,6 +488,7 @@ function construireBoutonsDemo(
   const boutonsPluie = NIVEAUX_PLUIE_DEMO.map((cle) => {
     const actif = pluieDemoActif === cle;
     const params = new URLSearchParams({ demo: "1" });
+    if (horairesDemoActif) params.set("horaires", "estimes");
     if (meteoDemoActif) params.set("meteo", meteoDemoActif);
     if (traficDemoActif) params.set("trafic", traficDemoActif);
     if (serviceDemoActif) params.set("service", serviceDemoActif);
@@ -500,6 +507,7 @@ function construireBoutonsDemo(
   const boutonsGym = NIVEAUX_GYM_DEMO.map((cle) => {
     const actif = gymDemoActif === cle;
     const params = new URLSearchParams({ demo: "1" });
+    if (horairesDemoActif) params.set("horaires", "estimes");
     if (meteoDemoActif) params.set("meteo", meteoDemoActif);
     if (traficDemoActif) params.set("trafic", traficDemoActif);
     if (serviceDemoActif) params.set("service", serviceDemoActif);
@@ -518,6 +526,7 @@ function construireBoutonsDemo(
   const boutonsRetourMeaux = NIVEAUX_RETOUR_MEAUX_DEMO.map((cle) => {
     const actif = retourMeauxDemoActif === cle;
     const params = new URLSearchParams({ demo: "1" });
+    if (horairesDemoActif) params.set("horaires", "estimes");
     if (meteoDemoActif) params.set("meteo", meteoDemoActif);
     if (traficDemoActif) params.set("trafic", traficDemoActif);
     if (serviceDemoActif) params.set("service", serviceDemoActif);
@@ -533,7 +542,18 @@ function construireBoutonsDemo(
     };
   });
 
+  const paramsHoraires = new URLSearchParams({ demo: "1" });
+  if (meteoDemoActif) paramsHoraires.set("meteo", meteoDemoActif);
+  if (traficDemoActif) paramsHoraires.set("trafic", traficDemoActif);
+  if (serviceDemoActif) paramsHoraires.set("service", serviceDemoActif);
+  if (retardDemoActif) paramsHoraires.set("retard", retardDemoActif);
+  if (pluieDemoActif) paramsHoraires.set("pluie", pluieDemoActif);
+  if (gymDemoActif) paramsHoraires.set("gym", gymDemoActif);
+  if (retourMeauxDemoActif) paramsHoraires.set("retourMeaux", retourMeauxDemoActif);
+  if (!horairesDemoActif) paramsHoraires.set("horaires", "estimes");
+
   return {
+    boutonsHoraires: [{ label: "Estimé", actif: horairesDemoActif, href: `/?${paramsHoraires}` }],
     boutonsMeteo,
     boutonsTrafic,
     boutonsService,
@@ -546,7 +566,7 @@ function construireBoutonsDemo(
 
 const ECARTS_RETARD_DEMO = { leger: 5, fort: 10 };
 
-function creerTrainsDemo(retardDemoActif) {
+function creerTrainsDemo(retardDemoActif, source = "live") {
   const ecartPrincipal = ECARTS_RETARD_DEMO[retardDemoActif] ?? 3;
   // Le mode retard aligne départ et arrivée.
   const ecartArrivee = retardDemoActif ? ecartPrincipal : 0;
@@ -575,6 +595,7 @@ function creerTrainsDemo(retardDemoActif) {
 
   const convertir = (visites) =>
     extraireDeparts({
+      source,
       Siri: {
         ServiceDelivery: {
           StopMonitoringDelivery: [{ MonitoredStopVisit: visites }],
@@ -597,7 +618,7 @@ function creerTrainsDemo(retardDemoActif) {
 }
 
 // Un seul train Meaux → Château-Thierry synthétique, au seuil de retard demandé.
-function creerRetourMeauxDemo(cle) {
+function creerRetourMeauxDemo(cle, source = "live") {
   if (cle === "fin") return [];
 
   const ecart = ECARTS_RETOUR_MEAUX_DEMO[cle] ?? 0;
@@ -605,6 +626,7 @@ function creerRetourMeauxDemo(cle) {
   const heurePrevue = new Date(heure.getTime() - ecart * 60_000);
 
   return extraireDeparts({
+    source,
     Siri: {
       ServiceDelivery: {
         StopMonitoringDelivery: [
@@ -631,6 +653,13 @@ function creerRetourMeauxDemo(cle) {
 
 async function calculerDonneesTableauDeBord(req) {
     const modeDemo = MODE_DEMO_AUTORISE && req.query.demo === "1";
+    const horairesDemoActif = modeDemo && req.query.horaires === "estimes";
+    const sourceDemo = horairesDemoActif ? "estimated" : "live";
+    function donneesBus(resultat) {
+      const data = resultat.value ?? null;
+      return data && horairesDemoActif ? { ...data, source: sourceDemo } : data;
+    }
+    const quaisMeaux = Object.entries(STOPPOINTS_QUAIS_MEAUX);
     const [
       resultatMeaux,
       resultatTrilport,
@@ -640,6 +669,7 @@ async function calculerDonneesTableauDeBord(req) {
       resultatBusFauvettes,
       resultatBusSaintsPeres,
       resultatBusMeaux,
+      ...resultatsQuaisMeaux
     ] = await Promise.allSettled([
       recupererProchainsPassages("STIF:StopArea:SP:43161:"),
       recupererProchainsPassages("STIF:StopArea:SP:47962:"),
@@ -654,30 +684,22 @@ async function calculerDonneesTableauDeBord(req) {
       // sortante (opposée à Meaux).
       recupererProchainsPassages("STIF:StopPoint:Q:10863:"),
       recupererProchainsPassages("STIF:StopPoint:Q:19851:"),
+      ...quaisMeaux.map(([, ref]) => recupererProchainsPassages(ref)),
     ]);
 
     if (resultatTrafic.status === "fulfilled") noterPerturbations(resultatTrafic.value);
 
-    // Direction Meaux → On Air, un appel par quai de départ (voir
-    // QUAI_PAR_LIGNE/STOPPOINTS_QUAIS_MEAUX).
-    const quaisMeaux = Object.entries(STOPPOINTS_QUAIS_MEAUX);
-    const resultatsQuaisMeaux = await Promise.allSettled(
-      quaisMeaux.map(([, ref]) => recupererProchainsPassages(ref)),
-    );
     const donneesParQuai = quaisMeaux.map(([quai], index) => ({
       quai,
-      data:
-        resultatsQuaisMeaux[index].status === "fulfilled"
-          ? resultatsQuaisMeaux[index].value
-          : null,
+      data: donneesBus(resultatsQuaisMeaux[index]),
     }));
     const busVersOnAir = construireBusVersOnAir(donneesParQuai);
 
     const departsMeaux = resultatOuTableau(resultatMeaux);
     const departsTrilport = resultatOuTableau(resultatTrilport);
-    const meauxDisponible = resultatMeaux.status === "fulfilled";
-    const trilportDisponible = resultatTrilport.status === "fulfilled";
-    if (trilportDisponible) noterRetards(departsTrilport);
+    const meauxLive = resultatMeaux.value?.source === "live";
+    const trilportLive = resultatTrilport.value?.source === "live";
+    if (trilportLive) noterRetards(departsTrilport);
 
     // Départs Trilport → Meaux / Paris
     let departsTrilportDepart = filtrerDeparts(
@@ -698,7 +720,7 @@ async function calculerDonneesTableauDeBord(req) {
         ? req.query.retard
         : null;
     if (modeDemo) {
-      const trainsDemo = creerTrainsDemo(retardDemoActif);
+      const trainsDemo = creerTrainsDemo(retardDemoActif, sourceDemo);
       departsTrilportDepart = trainsDemo.departs;
       arrivesTrilport = trainsDemo.arrivees;
     }
@@ -860,9 +882,9 @@ async function calculerDonneesTableauDeBord(req) {
         resultatBusSaintsPeres,
         resultatBusHayette,
       ].map(
-        (resultat) => ({ data: resultat.status === "fulfilled" ? resultat.value : null }),
+        (resultat) => ({ data: donneesBus(resultat) }),
       ),
-      resultatBusMeaux.status === "fulfilled" ? resultatBusMeaux.value : null,
+      donneesBus(resultatBusMeaux),
       departsRetour,
     );
     // Prochain retour Meaux → Trilport affiché en en-tête gym, avec le même
@@ -870,8 +892,8 @@ async function calculerDonneesTableauDeBord(req) {
     // eux-mêmes qui restent basés sur `departsRetour` non filtré.
     let departsRetourEntete =
       serviceDemoActif && serviceDemoActif !== "actif" ? [] : departsRetour;
-    if (retourMeauxDemoActif) {
-      departsRetourEntete = creerRetourMeauxDemo(retourMeauxDemoActif);
+    if (retourMeauxDemoActif || (horairesDemoActif && (!serviceDemoActif || serviceDemoActif === "actif"))) {
+      departsRetourEntete = creerRetourMeauxDemo(retourMeauxDemoActif ?? "aLheure", sourceDemo);
     }
 
     // Un vrai retard (>3 min) sur le prochain train ne doit jamais s'afficher
@@ -900,18 +922,18 @@ async function calculerDonneesTableauDeBord(req) {
         ? "termine"
         : statutService(
             departsRetourEntete,
-            modeDemo || meauxDisponible,
+            modeDemo || meauxLive,
             phaseServiceActuelle,
           );
 
     const statutDeparts = statutService(
       departsTrilportDepart,
-      modeDemo || trilportDisponible,
+      modeDemo || trilportLive,
       phaseServiceActuelle,
     );
     const statutArrivees = statutService(
       arrivesTrilport,
-      modeDemo || trilportDisponible,
+      modeDemo || trilportLive,
       phaseServiceActuelle,
     );
 
@@ -924,10 +946,11 @@ async function calculerDonneesTableauDeBord(req) {
           sunset: new Date(meteos[1].daily.sunset[0]).getTime() / 1000,
         }
       : null;
-    let gymDonneesDisponibles = trilportDisponible && meauxDisponible;
-    let bornesGym = {};
-    if (gymDemoActif) {
-      const donneesDemo = creerTrainsGymDemo(gymDemoActif);
+    const trainEnSecours = !trilportLive || !meauxLive;
+    let gymDonneesDisponibles = !trainEnSecours || (departsAller.length > 0 && departsRetour.length > 0);
+    let bornesGym = { avecAttendus: !trainEnSecours };
+    if (gymDemoActif || horairesDemoActif) {
+      const donneesDemo = creerTrainsGymDemo(gymDemoActif ?? "plein", sourceDemo);
       departsAllerGym = donneesDemo.departsAller;
       departsRetourGym = donneesDemo.departsRetour;
       meteoMeauxGym = creerMeteoGymDemo();
@@ -936,7 +959,7 @@ async function calculerDonneesTableauDeBord(req) {
     }
     // Les recommandations du soir restent cachées pendant la nuit et ne
     // réapparaissent qu'à partir de 7h (les scénarios démo restent testables).
-    const gymDansPlageAffichage = Boolean(gymDemoActif) || heureActuelleParis() >= 7;
+    const gymDansPlageAffichage = Boolean(gymDemoActif || horairesDemoActif) || heureActuelleParis() >= 7;
     const trajetsGymTous = gymDonneesDisponibles && gymDansPlageAffichage
       ? construireTrajetsGym(
           departsAllerGym,
@@ -980,6 +1003,7 @@ async function calculerDonneesTableauDeBord(req) {
       boutonsPluie,
       boutonsGym,
       boutonsRetourMeaux,
+      boutonsHoraires,
     } = construireBoutonsDemo(
       meteoDemoActif,
       traficDemoActif,
@@ -988,6 +1012,7 @@ async function calculerDonneesTableauDeBord(req) {
       pluieDemoActif,
       gymDemoActif,
       retourMeauxDemoActif,
+      horairesDemoActif,
     );
     const detailAlerteAvecDates = detailAlerte
       ? {
@@ -1017,6 +1042,18 @@ async function calculerDonneesTableauDeBord(req) {
       departsTrilportDepart,
       arrivesTrilport,
       departsRetourEntete,
+      sourcesHoraires: Object.fromEntries([
+        ["meaux", resultatMeaux],
+        ["trilport", resultatTrilport],
+        ["hayette", resultatBusHayette],
+        ["fauvettes", resultatBusFauvettes],
+        ["saintsPeres", resultatBusSaintsPeres],
+        ["busMeaux", resultatBusMeaux],
+        ...quaisMeaux.map(([quai], index) => [`quai${quai}`, resultatsQuaisMeaux[index]]),
+      ].map(([arret, resultat]) => [arret, {
+        source: resultat.value?.source ?? null,
+        dernierLive: resultat.value?.dernierLive ?? null,
+      }])),
       busRetour,
       busVersOnAir,
       texteAlerte,
@@ -1039,6 +1076,8 @@ async function calculerDonneesTableauDeBord(req) {
       pluieDemoActif,
       gymDemoActif,
       retourMeauxDemoActif,
+      horairesDemoActif,
+      boutonsHoraires,
       boutonsMeteo,
       boutonsTrafic,
       boutonsService,

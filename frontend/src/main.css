@@ -525,6 +525,17 @@ button {
   animation: apparition 0.25s ease;
 }
 
+.carte-train,
+.bus-direction-toggle-pleine-largeur {
+  background-image: linear-gradient(155deg, transparent 15%, var(--carte) 110%);
+  transition: background-color 240ms ease-out;
+}
+
+.carte.carte-estimee,
+.bus-direction-toggle.bus-entete-estimee {
+  background-color: #513047;
+}
+
 @keyframes apparition {
   from {
     opacity: 0;
@@ -1086,6 +1097,8 @@ button {
   align-items: center;
   width: 100%;
   margin-right: 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--rayon-sm);
 }
 
 /* Les deux libellés restent chacun fixes de leur côté ("Meaux" à gauche,
@@ -2693,7 +2706,8 @@ button {
   text-align: right;
 }
 
-.gym-col span {
+.gym-col > span,
+.gym-sous > span {
   display: block;
   color: var(--texte-dim);
   font-size: 0.68rem;
@@ -2714,28 +2728,53 @@ button {
   font-size: 1.1rem;
 }
 
-.gym-estime {
+.mention-estimee {
   display: inline-block;
-  margin-left: 0.3rem;
-  padding: 0.05rem 0.35rem;
-  border-radius: 0.3rem;
-  background: var(--carte-border);
-  color: var(--texte-dim);
-  font-size: 0.6rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  flex: 0 0 auto;
+  max-inline-size: 0;
+  overflow: hidden;
   vertical-align: middle;
+  visibility: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(3px) scale(.96);
+  font-size: 0.6rem;
+  font-weight: 650;
+  letter-spacing: normal;
+  line-height: 1.4;
+  transition: opacity 180ms ease-out, transform 180ms ease-out, visibility 180ms,
+    max-inline-size 0s 180ms;
 }
 
-.gym-alternative-heures .gym-estime {
-  margin-left: 0.25rem;
+.mention-estimee[aria-hidden="false"] {
+  max-inline-size: 5em;
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition: opacity 240ms ease-out, transform 240ms ease-out;
 }
 
-.gym-estime-ligne {
-  display: block;
-  margin-top: 0.15rem;
-  margin-left: 0;
+.mention-estimee > span {
+  display: inline-block;
+  margin-inline-start: .2rem;
+  padding-inline: .2rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--texte);
+}
+
+@starting-style {
+  .mention-estimee[aria-hidden="false"] {
+    opacity: 0;
+    transform: translateY(3px) scale(.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mention-estimee {
+    transform: none;
+    transition: none;
+  }
 }
 
 .gym-col-verdict .icone {
@@ -3677,7 +3716,8 @@ button {
   .gym-colonnes {
     gap: 0.4rem;
   }
-  .gym-col span {
+  .gym-col > span,
+.gym-sous > span {
     font-size: 0.6rem;
   }
   .gym-col strong {
@@ -3715,5 +3755,82 @@ button {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 365px) {
+  .carte-gym-entete > * + * {
+    margin-left: .25rem;
+  }
+
+  .gym-entete-droite > * + * {
+    margin-left: .25rem;
+  }
+
+  .meaux-meteo,
+  .meaux-retour {
+    padding-inline: .4rem;
+  }
+
+  .meaux-meteo-ville {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+}
+
+@media (max-width: 420px) {
+  .gym-fenetres,
+  .gym-sous-stack {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gym-colonnes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .gym-col-train {
+    gap: .15rem;
+    white-space: nowrap;
+  }
+
+  .gym-col-train .icone,
+  .gym-colonnes .gym-col-verdict .icone {
+    width: 11px;
+    flex-shrink: 0;
+  }
+
+  .gym-colonnes .gym-col-verdict {
+    font-size: .8rem;
+  }
+
+  .gym-colonnes .gym-col-verdict .icone {
+    margin-right: .15rem;
+  }
+
+  .gym-alternative-meteo {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .bus-vers-onair-ligne.bus-rentre-grille {
+    grid-template-columns: 4.2rem 1.6rem minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .bus-rentre-grille .bus-vers-onair-arrivee {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 .15rem;
+  }
+
+  .bus-rentre-grille .bus-vers-onair-arrivee .mention-estimee {
+    grid-column: 1 / -1;
+    justify-self: end;
+    max-block-size: 0;
+  }
+
+  .bus-rentre-grille .bus-vers-onair-arrivee .mention-estimee[aria-hidden="false"] {
+    max-block-size: none;
   }
 }

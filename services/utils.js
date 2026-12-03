@@ -33,8 +33,8 @@ function obtenirOffsetParis(date) {
     : 0;
 }
 
-function creerDateParis(year, month, day, hour, minute) {
-  const dateUTC = new Date(Date.UTC(year, month - 1, day, hour, minute));
+function creerDateParis(year, month, day, hour, minute, second = 0) {
+  const dateUTC = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
   const offsetEnMinutes = obtenirOffsetParis(dateUTC);
 
   return new Date(dateUTC.getTime() - offsetEnMinutes * MINUTE_EN_MS);
@@ -46,11 +46,11 @@ function dateLocaleParis(realHeure) {
   return creerDateParis(year, month, day, hour, minute);
 }
 
-function dateISOParis(iso) {
+export function dateISOParis(iso) {
   const [date, heure] = iso.split("T");
   const [year, month, day] = date.split("-").map(Number);
-  const [hour, minute] = heure.split(":").map(Number);
-  return creerDateParis(year, month, day, hour, minute);
+  const [hour, minute, second] = heure.split(":").map(Number);
+  return creerDateParis(year, month, day, hour, minute, second);
 }
 
 export function dateAujourdhuiParis() {
@@ -180,14 +180,18 @@ export function extraireMessages(data) {
     });
 }
 
-export function extraireDeparts(data) {
-  const deliveries = data?.Siri?.ServiceDelivery?.StopMonitoringDelivery ?? [];
-  const visites = deliveries.flatMap(
-    (delivery) => delivery?.MonitoredStopVisit ?? [],
-  );
+export function destinationVisite(visite) {
+  return visite?.MonitoredVehicleJourney?.DestinationName?.[0]?.value
+    ?.replace(/Ch.teau-Thierry/u, "Château-Thierry")
+    ?.replace(/La Fert.-Milon/u, "La Ferté-Milon");
+}
 
-  return visites.map((visite) => {
-    const { heure, heurePrevue } = extraireHoraires(visite);
+export function extraireDeparts(data) {
+  const source = data?.source ?? "live";
+  const estime = source === "estimated";
+  return extraireVisites(data).map((visite) => {
+    const { heure, heurePrevue: heureReference } = extraireHoraires(visite);
+    const heurePrevue = estime ? undefined : heureReference;
     const ecartMinutes =
       heure && heurePrevue
         ? Math.round(
@@ -196,12 +200,12 @@ export function extraireDeparts(data) {
           )
         : undefined;
     const dansXMin = heure ? minutesAvantDepart(heure) : undefined;
-    const destination =
-      visite?.MonitoredVehicleJourney?.DestinationName?.[0]?.value
-        ?.replace(/Ch.teau-Thierry/u, "Château-Thierry")
-        ?.replace(/La Fert.-Milon/u, "La Ferté-Milon");
+    const destination = destinationVisite(visite);
 
     return {
+      source,
+      dernierLive: data?.dernierLive ?? null,
+      estime,
       destination,
       destinationCourte: raccourcirDestination(destination),
       direction: visite?.MonitoredVehicleJourney?.DirectionRef?.value,
@@ -213,9 +217,7 @@ export function extraireDeparts(data) {
         : undefined,
       ecartMinutes,
       // Statut IDFM du passage (onTime, delayed, cancelled…).
-      statut:
-        visite?.MonitoredVehicleJourney?.MonitoredCall?.DepartureStatus ??
-        visite?.MonitoredVehicleJourney?.MonitoredCall?.ArrivalStatus,
+      statut: estime ? undefined : statutVisite(visite),
       ponctualiteLibelle:
         ecartMinutes === undefined
           ? undefined
@@ -225,7 +227,7 @@ export function extraireDeparts(data) {
               ? `${Math.abs(ecartMinutes)} min d’avance`
               : "à l’heure",
       ponctualiteClasse:
-        ecartMinutes > 0
+        estime ? undefined : ecartMinutes > 0
           ? "retard"
           : ecartMinutes < 0
             ? "avance"
@@ -307,9 +309,21 @@ function estAVenir(depart, maintenant) {
   return new Date(depart).getTime() >= maintenant - DELAI_BUS_PARTI_MS;
 }
 
-function extraireVisites(data) {
+export function extraireVisites(data) {
   return (data?.Siri?.ServiceDelivery?.StopMonitoringDelivery ?? []).flatMap(
     (livraison) => livraison?.MonitoredStopVisit ?? [],
+  );
+}
+
+function statutVisite(visite) {
+  const appel = visite?.MonitoredVehicleJourney?.MonitoredCall;
+  return appel?.DepartureStatus ?? appel?.ArrivalStatus;
+}
+
+export function horairesFuturs(visites, maintenant = Date.now()) {
+  return visites.filter((visite) =>
+    Date.parse(extraireHoraires(visite).heure) > maintenant &&
+    !["cancelled", "missed", "noReport"].includes(statutVisite(visite)),
   );
 }
 
@@ -329,9 +343,12 @@ export function construireBusRetour(donneesDeparts, dataMeaux, trainsRetour = []
   const sources = Array.isArray(donneesDeparts)
     ? donneesDeparts
     : [{ data: donneesDeparts }];
-  const visitesDepart = sources.flatMap(({ data }) => extraireVisites(data));
+  const visitesDepart = sources.flatMap(({ data }) => extraireVisites(data).map((visite) => ({
+    visite, source: data?.source ?? "live", dernierLive: data?.dernierLive ?? null,
+  })));
   const buses = visitesDepart
-    .map((visite) => {
+    .map(({ visite, source, dernierLive }) => {
+      const estime = source === "estimated";
       const parcours = visite?.MonitoredVehicleJourney;
       const appel = parcours?.MonitoredCall;
       const code = parcours?.LineRef?.value?.match(/C\d+/u)?.[0];
@@ -339,7 +356,7 @@ export function construireBusRetour(donneesDeparts, dataMeaux, trainsRetour = []
       const destination = appel?.DestinationDisplay?.[0]?.value ?? "";
       const arret = appel?.StopPointName?.[0]?.value ?? "";
       const depart = appel?.ExpectedDepartureTime ?? appel?.ExpectedArrivalTime;
-      const departPrevu = appel?.AimedDepartureTime ?? appel?.AimedArrivalTime;
+      const departPrevu = estime ? undefined : appel?.AimedDepartureTime ?? appel?.AimedArrivalTime;
       if (!ligne || !/Gare de Meaux/iu.test(destination) || !depart) return null;
       const descente = DESCENTE_PAR_LIGNE[ligne.nom];
       if (arret !== descente?.nom) return null;
@@ -348,13 +365,12 @@ export function construireBusRetour(donneesDeparts, dataMeaux, trainsRetour = []
       const visiteMeaux = trajet ? arriveesParTrajet.get(trajet) : null;
       const appelMeaux = visiteMeaux?.MonitoredVehicleJourney?.MonitoredCall;
       const dureeMs = ligne.duree * MINUTE_EN_MS;
-      const arriveePrevue =
-        appelMeaux?.AimedArrivalTime ??
-        new Date(new Date(departPrevu ?? depart).getTime() + dureeMs).toISOString();
+      const arriveeEstimee = dataMeaux?.source === "estimated" || !appelMeaux?.ExpectedArrivalTime;
+      const arriveePrevue = arriveeEstimee ? undefined : appelMeaux?.AimedArrivalTime;
       const arrivee =
         appelMeaux?.ExpectedArrivalTime ??
-        new Date(new Date(depart).getTime() + dureeMs).toISOString();
-      const train = trainsRetour.find(
+        (estime ? null : new Date(new Date(depart).getTime() + dureeMs).toISOString());
+      const train = arrivee && trainsRetour.find(
         (candidat) => new Date(candidat.heure).getTime() >= new Date(arrivee).getTime(),
       );
       const attenteTrain = train
@@ -362,10 +378,10 @@ export function construireBusRetour(donneesDeparts, dataMeaux, trainsRetour = []
         : null;
       const retardHayette = departPrevu
         ? Math.round((new Date(depart).getTime() - new Date(departPrevu).getTime()) / MINUTE_EN_MS)
-        : 0;
+        : undefined;
       const retardMeaux = arriveePrevue
         ? Math.round((new Date(arrivee).getTime() - new Date(arriveePrevue).getTime()) / MINUTE_EN_MS)
-        : 0;
+        : undefined;
       const departOnAir = new Date(new Date(depart).getTime() - 13 * MINUTE_EN_MS);
       const dansXMin = Math.round((new Date(depart).getTime() - maintenant) / MINUTE_EN_MS);
       // 5–9 min ambre, 10 min et plus rouge (mêmes seuils que les trains).
@@ -386,6 +402,9 @@ export function construireBusRetour(donneesDeparts, dataMeaux, trainsRetour = []
       return {
         id: `${ligne.nom}-${trajet ?? depart}`,
         trajet,
+        source,
+        dernierLive,
+        arriveeEstimee,
         ligne: ligne.nom,
         quai: QUAI_PAR_LIGNE[ligne.nom] ?? null,
         arret,
@@ -403,16 +422,16 @@ export function construireBusRetour(donneesDeparts, dataMeaux, trainsRetour = []
         departPrevuFormate: departPrevu ? formaterHeure(departPrevu) : null,
         retardHayette,
         arrivee,
-        arriveeFormatee: formaterHeure(arrivee),
+        arriveeFormatee: arrivee ? formaterHeure(arrivee) : null,
         arriveePrevue,
-        arriveePrevueFormatee: formaterHeure(arriveePrevue),
-        arriveeLive: Boolean(appelMeaux?.ExpectedArrivalTime),
+        arriveePrevueFormatee: arriveePrevue ? formaterHeure(arriveePrevue) : null,
+        arriveeLive: !arriveeEstimee,
         retardMeaux,
         train: train?.heureFormatee ?? null,
         attenteTrain,
       };
     })
-    .filter((bus) => bus && new Date(bus.arrivee).getTime() >= maintenant - 2 * MINUTE_EN_MS)
+    .filter((bus) => bus && new Date(bus.arrivee ?? bus.depart).getTime() >= maintenant - 2 * MINUTE_EN_MS)
     .sort((a, b) => new Date(a.depart) - new Date(b.depart));
 
   // Les bus déjà partis restent envoyés tant qu'ils roulent, le client ne les
@@ -432,23 +451,26 @@ export function construireBusVersOnAir(donneesParQuai, maintenant = Date.now()) 
   return donneesParQuai
     .flatMap(({ quai, data }) =>
       extraireVisites(data).map((visite) => {
+        const source = data?.source ?? "live";
+        const estime = source === "estimated";
         const parcours = visite?.MonitoredVehicleJourney;
         const appel = parcours?.MonitoredCall;
         const code = parcours?.LineRef?.value?.match(/C\d+/u)?.[0];
         const ligne = LIGNES_BUS_HAYETTE[code];
         const depart = appel?.ExpectedDepartureTime ?? appel?.ExpectedArrivalTime;
-        const departPrevu = appel?.AimedDepartureTime ?? appel?.AimedArrivalTime;
+        const departPrevu = estime ? undefined : appel?.AimedDepartureTime ?? appel?.AimedArrivalTime;
         if (!ligne || QUAI_PAR_LIGNE[ligne.nom] !== quai || !depart) return null;
+        if (estime && /Gare de Meaux/iu.test(appel?.DestinationDisplay?.[0]?.value ?? "")) return null;
 
         const retard = departPrevu
           ? Math.round((new Date(depart).getTime() - new Date(departPrevu).getTime()) / MINUTE_EN_MS)
-          : 0;
+          : undefined;
         const dansXMin = Math.round((new Date(depart).getTime() - maintenant) / MINUTE_EN_MS);
 
         const descente = DESCENTE_PAR_LIGNE[ligne.nom];
         // Durée de trajet estimée à partir de `ligne.duree` (mesurée sur
         // Hayette↔Meaux), une approximation plutôt qu'une heure live.
-        const arriveeStop = descente
+        const arriveeStop = descente && !estime
           ? new Date(new Date(depart).getTime() + ligne.duree * MINUTE_EN_MS)
           : null;
         const arriveeGym = arriveeStop
@@ -457,6 +479,8 @@ export function construireBusVersOnAir(donneesParQuai, maintenant = Date.now()) 
 
         return {
           id: `${ligne.nom}-${parcours?.FramedVehicleJourneyRef?.DatedVehicleJourneyRef ?? depart}`,
+          source,
+          dernierLive: data?.dernierLive ?? null,
           ligne: ligne.nom,
           quai,
           arretDescente: descente?.nom ?? null,

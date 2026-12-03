@@ -68,6 +68,9 @@ export default function BusPopup({ open, onClose, onInsideClick, onRefresh, busR
     (b) => Number(b.marcheMinutes),
   )
 
+  const listeActive = etat.direction === 'onair-meaux' ? listeRetour : listeVersOnAir
+  const enteteEstimee = listeActive.some((bus) => bus.source === 'estimated')
+
   return (
     <Popup
       id="bus-retour-popup"
@@ -91,7 +94,7 @@ export default function BusPopup({ open, onClose, onInsideClick, onRefresh, busR
           </span>
         </div>
         <div
-          className="popup-titre bus-direction-toggle bus-direction-toggle-pleine-largeur"
+          className={`popup-titre bus-direction-toggle bus-direction-toggle-pleine-largeur${enteteEstimee ? ' bus-entete-estimee' : ''}`}
           data-direction-actuelle={etat.direction}
         >
           <span className="bus-direction-mot">

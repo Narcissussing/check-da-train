@@ -146,6 +146,7 @@ export default function App() {
             boutonsTrafic={donnees.boutonsTrafic}
             boutonsService={donnees.boutonsService}
             boutonsRetard={donnees.boutonsRetard}
+            boutonsHoraires={donnees.boutonsHoraires}
             boutonsPluie={donnees.boutonsPluie}
             boutonsGym={donnees.boutonsGym}
             boutonsRetourMeaux={donnees.boutonsRetourMeaux}
@@ -155,6 +156,7 @@ export default function App() {
                 donnees.traficDemoActif ||
                 donnees.serviceDemoActif ||
                 donnees.retardDemoActif ||
+                donnees.horairesDemoActif ||
                 donnees.pluieDemoActif ||
                 donnees.gymDemoActif ||
                 donnees.retourMeauxDemoActif,
@@ -201,6 +203,7 @@ export default function App() {
           gymCacheAujourdhui={donnees.gymCacheAujourdhui}
           estDimancheAujourdhui={donnees.estDimancheAujourdhui}
           gymVerrouilleActif={donnees.gymVerrouilleActif}
+          sourcesHoraires={donnees.sourcesHoraires}
         />
 
         <TrafficCard

@@ -1,3 +1,4 @@
+import MentionEstimee from '../../components/MentionEstimee'
 import PropTypes from 'prop-types'
 import Icon from '../../components/Icon/Icon'
 
@@ -14,7 +15,7 @@ function formaterCompteARebours(msRestants) {
   return `${minutes}:${String(secondes).padStart(2, '0')}`
 }
 
-export default function BusDepartSalle({ cible, maintenant }) {
+export default function BusDepartSalle({ cible, maintenant, estime }) {
   if (!cible) {
     return (
       <div className="bus-depart-salle">
@@ -36,7 +37,7 @@ export default function BusDepartSalle({ cible, maintenant }) {
     <div className={`bus-depart-salle${passe ? ' bus-depart-salle-passe' : ''}`}>
       <span className="bus-depart-salle-libelle">Lâcher les machines</span>
       <span className="bus-depart-salle-heure-groupe">
-        <strong className="bus-depart-salle-valeur">{formaterHeureDepartSalle(cible)}</strong>
+        <strong className="bus-depart-salle-valeur">{formaterHeureDepartSalle(cible)}<MentionEstimee visible={estime} /></strong>
         <small className="bus-depart-salle-compte">
           <Icon name="minuteur" size={9} />{' '}
           <span className="bus-depart-salle-compte-valeur">{formaterCompteARebours(cibleMs - maintenant)}</span>
@@ -48,5 +49,6 @@ export default function BusDepartSalle({ cible, maintenant }) {
 
 BusDepartSalle.propTypes = {
   cible: PropTypes.string,
+  estime: PropTypes.bool,
   maintenant: PropTypes.number.isRequired,
 }

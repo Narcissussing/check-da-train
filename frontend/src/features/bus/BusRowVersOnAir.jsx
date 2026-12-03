@@ -1,3 +1,4 @@
+import MentionEstimee from '../../components/MentionEstimee'
 import PropTypes from 'prop-types'
 import Icon from '../../components/Icon/Icon'
 import WalkFigure from './WalkFigure'
@@ -28,7 +29,7 @@ export default function BusRowVersOnAir({ bus, ouvert, onToggle, maintenant, sor
           <span className="bus-quai-badge bvo-c1 bvo-r2">Quai {bus.quai}</span>
 
           <strong className="bus-option-heure bvo-c2 bvo-r1">
-            {bus.departFormate}
+            {bus.departFormate}<MentionEstimee visible={bus.source === 'estimated'} />
             {bus.retard > 0 && <em className="bus-retard">+{bus.retard}</em>}
           </strong>
           <small className="bus-vers-onair-compte bvo-c2 bvo-r2">
@@ -43,7 +44,7 @@ export default function BusRowVersOnAir({ bus, ouvert, onToggle, maintenant, sor
           {bus.arretDescente && <span className="bus-option-arret bvo-c4 bvo-r1">{bus.arretDescente}</span>}
           {bus.arriveeGymFormatee && (
             <span className="bus-vers-onair-arrivee bvo-c4 bvo-r2">
-              <Icon name="haltere" size={13} /> {bus.arriveeGymFormatee}
+              <Icon name="haltere" size={13} /> {bus.arriveeGymFormatee}<MentionEstimee visible />
             </span>
           )}
         </div>

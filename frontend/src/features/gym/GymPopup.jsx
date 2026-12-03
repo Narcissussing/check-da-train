@@ -1,3 +1,4 @@
+import MentionEstimee from '../../components/MentionEstimee'
 import PropTypes from 'prop-types'
 import Icon from '../../components/Icon/Icon'
 import Popup from '../../components/Popup'
@@ -43,7 +44,7 @@ export default function GymPopup({ open, onClose, onInsideClick, trajetsGymTous,
               <Icon name={iconeVerdict(t.meteo.verdicts)} size={12} />
               <span className="gym-alternative-meteo">{t.meteo.resumeSansEmoji}</span>
               <span className="gym-alternative-heures">
-                {t.depart.heureFormatee} → {t.departSalleFormatee}
+                {t.depart.heureFormatee}<MentionEstimee visible={t.depart.estime} /> → {t.departSalleFormatee}<MentionEstimee visible={t.retour.estime} />
               </span>
               <span className="gym-alternative-duree">{t.dureeFormatee}</span>
             </li>

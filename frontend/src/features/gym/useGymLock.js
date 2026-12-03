@@ -1,26 +1,19 @@
 import { useEffect, useState } from 'react'
 
-export default function useGymLock({ trajetsGymTous, gymVerrouilleActif }) {
+export default function useGymLock({ trajetsGymTous, gymVerrouilleActif, sourcesHoraires }) {
   const [selectedTrajet, setSelectedTrajet] = useState(null)
 
-  useEffect(() => {
-    if (!gymVerrouilleActif) return
-    const dejaAJour =
-      selectedTrajet &&
-      selectedTrajet.aller.heure === gymVerrouilleActif.allerHeure &&
-      selectedTrajet.retour.heure === gymVerrouilleActif.retourHeure
-    if (dejaAJour) return
+  const cleVerrou = gymVerrouilleActif ?? (selectedTrajet && {
+    allerHeure: selectedTrajet.aller.heure,
+    retourHeure: selectedTrajet.retour.heure,
+  })
+  const trajetActualise = cleVerrou && trajetsGymTous?.flatMap((t) => t.sousCreneaux).find(
+    (s) => s.aller.heure === cleVerrou.allerHeure && s.retour.heure === cleVerrou.retourHeure,
+  )
 
-    for (const groupe of trajetsGymTous ?? []) {
-      const trouve = groupe.sousCreneaux.find(
-        (s) => s.aller.heure === gymVerrouilleActif.allerHeure && s.retour.heure === gymVerrouilleActif.retourHeure,
-      )
-      if (trouve) {
-        setSelectedTrajet(trouve)
-        return
-      }
-    }
-  }, [gymVerrouilleActif, trajetsGymTous, selectedTrajet])
+  const selectionCompatible = selectedTrajet && (!sourcesHoraires ||
+    (sourcesHoraires.trilport?.source === (selectedTrajet.aller.source ?? 'live') &&
+      sourcesHoraires.meaux?.source === (selectedTrajet.retour.source ?? 'live')))
 
   useEffect(() => {
     if (!selectedTrajet) return
@@ -50,5 +43,5 @@ export default function useGymLock({ trajetsGymTous, gymVerrouilleActif }) {
     }
   }
 
-  return { selectedTrajet, selectionner }
+  return { selectedTrajet: trajetActualise ?? (selectionCompatible ? selectedTrajet : null), selectionner }
 }
