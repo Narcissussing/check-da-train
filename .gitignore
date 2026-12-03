@@ -73,3 +73,6 @@ uploads
 
 # Notes de design internes
 docs
+
+# Relevés et factures du foyer : dépôt public, ces données partent seulement avec fly deploy
+energie/db/migrations/*-donnees-*.sql

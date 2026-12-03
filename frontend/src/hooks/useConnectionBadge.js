@@ -14,12 +14,17 @@ export default function useConnectionBadge({ isPaused, onPause, onResume }) {
   }
 
   function reveler() {
-    if (!estIpad || isPaused) return
+    if (isPaused) return
     armer()
   }
 
   function gererTapBadge() {
-    if (!estIpad) return
+    if (!estIpad) {
+      // Téléphone et ordinateur : même geste en deux touchers, il ouvre Énergie.
+      if (isRevealed) window.location.assign('/energie')
+      else armer()
+      return
+    }
     if (isPaused) {
       onResume()
       armer()

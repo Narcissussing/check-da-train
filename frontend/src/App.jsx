@@ -7,6 +7,7 @@ import TrainIllustration from './features/traffic/TrainIllustration'
 import TrainCard from './features/trains/TrainCard'
 import GymCard from './features/gym/GymCard'
 import BusPopup from './features/bus/BusPopup'
+import SuggestionChauffage from './features/energie/SuggestionChauffage'
 import DemoBar from './features/DemoBar'
 import useDisclosure from './hooks/useDisclosure'
 import useAlerteSync from './hooks/useAlerteSync'
@@ -28,6 +29,16 @@ export default function App() {
   const chargerRef = useRef(async () => {})
   const rafraichirBus = useCallback(() => chargerRef.current(), [])
 
+  // La réponse s'affiche tout de suite, puis le rechargement remplace toute lecture lancée avant elle.
+  const suivreSuggestions = useCallback((suggestions) => {
+    setDonnees((d) => ({
+      ...d,
+      suggestionsEnergie: suggestions.length,
+      suggestionChauffage: suggestions.find((s) => s.type === 'thermostat') || null,
+    }))
+    chargerRef.current()
+  }, [])
+
   useEffect(() => {
     isPausedRef.current = isPaused
   }, [isPaused])
@@ -45,6 +56,10 @@ export default function App() {
           cache: 'no-store',
           signal: controleur.signal,
         })
+        if (reponse.status === 401) {
+          window.location.replace(`/login?retour=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+          return
+        }
         if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`)
         const json = await reponse.json()
         if (demonte) return
@@ -113,6 +128,13 @@ export default function App() {
         }}
       />
       <main id="dashboard-content" className="page">
+        <a
+          href="/energie"
+          className="rappel-energie"
+          hidden={!donnees.suggestionsEnergie}
+        >
+          Énergie <span>{donnees.suggestionsEnergie}</span>
+        </a>
         <div className="illustration-train-flottante">
           <div className="illustration-train-flottante-interieur">
             <TrainIllustration niveauTrafic={donnees.niveauTrafic} phaseServiceActuelle={donnees.phaseServiceActuelle} />
@@ -200,6 +222,13 @@ export default function App() {
         busRetour={donnees.busRetour}
         busVersOnAir={donnees.busVersOnAir}
       />
+      {EST_IPAD && (
+        <SuggestionChauffage
+          suggestion={donnees.suggestionChauffage}
+          endormi={estHorsLigne}
+          onReponse={suivreSuggestions}
+        />
+      )}
     </SleepModeProvider>
   )
 }

@@ -3,7 +3,20 @@ import Icon from '../Icon/Icon'
 
 export default function ConnectionBadge({ estIpad, estHorsLigne, isPaused, isRevealed, onClick }) {
   if (!estIpad) {
-    return <button type="button" className="connexion-etat connecte" id="hors-ligne-badge" hidden />
+    return (
+      <button
+        type="button"
+        className={`connexion-etat energie${isRevealed ? ' revele apparait' : ''}`}
+        id="hors-ligne-badge"
+        aria-label="Ouvrir Énergie"
+        onClick={(event) => {
+          event.stopPropagation()
+          onClick()
+        }}
+      >
+        <Icon name="eclair" size={22} />
+      </button>
+    )
   }
 
   const classes = ['connexion-etat', estHorsLigne ? 'deconnecte' : 'connecte', isRevealed && 'revele']

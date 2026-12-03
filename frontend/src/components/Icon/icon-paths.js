@@ -35,6 +35,7 @@ export const PATHS = {
   // Trois arcs serrés + point plein, plus dense que le reste du set
   // (stroke-width local plus épais) pour lire comme le symbole wifi natif
   // iOS plutôt qu'une icône filaire générique.
+  eclair: '<path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8Z"/>',
   wifi: '<g stroke-width="2.3"><circle cx="12" cy="18.3" r="1.4" fill="currentColor" stroke="none"/><path d="M8.3 14.6a5.4 5.4 0 0 1 7.4 0"/><path d="M5.3 11.1a10 10 0 0 1 13.4 0"/><path d="M2.4 7.7a14.5 14.5 0 0 1 19.2 0"/></g>',
 };
 

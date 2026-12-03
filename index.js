@@ -1,5 +1,8 @@
 import "dotenv/config";
 import express from "express";
+import { fileURLToPath } from "node:url";
+import { db, verifierBase } from "./famille/base.js";
+import { connexionFamille } from "./famille/connexion.js";
 
 import {
   recupererProchainsPassages,
@@ -26,6 +29,15 @@ import {
 const app = express();
 const port = process.env.PORT || 3000;
 const MODE_DEMO_AUTORISE = process.env.ENABLE_DEMO_MODE === "true";
+const production = Boolean(process.env.FLY_APP_NAME);
+if (production) app.set("trust proxy", 1);
+const { routeur, exigerPage, exigerApi, exigerTrainsPage, exigerTrainsApi } = connexionFamille({ db, verifierBase, production, secret: process.env.SECRET_KEY, origineChow: process.env.FAMILY_HUB_ORIGIN });
+app.use(routeur);
+const tableauDist = fileURLToPath(new URL("./frontend/dist/", import.meta.url));
+app.get(["/", "/index.html"], exigerTrainsPage, (_req, res) => res.sendFile("index.html", { root: tableauDist }));
+app.use("/assets", express.static(fileURLToPath(new URL("./frontend/dist/assets/", import.meta.url)), { index: false, redirect: false }));
+app.use("/api/dashboard", exigerTrainsApi);
+app.use(["/gym", "/energie/api"], exigerApi);
 
 // === Gym — état partagé serveur (verrouillage, séance terminée) ===
 
@@ -95,7 +107,6 @@ const villes = [
     longitude: 2.8789,
   },
 ];
-app.use(express.static("frontend/dist"));
 
 // === Cache météo (10 min, partagé entre requêtes) ===
 
@@ -1068,7 +1079,13 @@ function donneesTableauDeBordErreur(error) {
 app.get("/api/dashboard", async (req, res) => {
   try {
     const donnees = await calculerDonneesTableauDeBord(req);
-    res.json(donnees);
+    const exterieur = donnees.meteos?.[0]?.current?.temperature_2m;
+    const suggestions = donnees.modeDemo || res.locals.trainsSecours || !suggestionsEnergie ? [] : await suggestionsEnergie(exterieur);
+    res.json({
+      ...donnees,
+      suggestionsEnergie: suggestions.length,
+      suggestionChauffage: suggestions.find((s) => s.type === "thermostat") ?? null,
+    });
   } catch (error) {
     console.error(
       "Erreur API:",
@@ -1078,6 +1095,22 @@ app.get("/api/dashboard", async (req, res) => {
     );
     res.status(500).json(donneesTableauDeBordErreur(error));
   }
+});
+
+// Les migrations d’Énergie restent indépendantes de la connexion.
+let suggestionsEnergie;
+try {
+  const energie = await import("./energie/routes.js");
+  app.use(energie.default(exigerPage));
+  suggestionsEnergie = energie.suggestionsTableau;
+} catch (error) {
+  console.error("Énergie non chargée :", error.message);
+}
+
+app.use((err, _req, res, suite) => {
+  if (res.headersSent) return suite(err);
+  console.error("Erreur CDT :", err.message);
+  res.status(err.status || 500).json({ erreur: "Service indisponible, réessayer." });
 });
 
 demarrerReleveTrafic();
