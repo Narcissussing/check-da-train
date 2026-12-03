@@ -634,13 +634,14 @@ async function calculerDonneesTableauDeBord(req) {
       recupererProchainsPassages("STIF:StopArea:SP:47962:"),
       recupererInfosTrafic(),
       obtenirMeteo(),
-      recupererProchainsPassages("STIF:StopArea:SP:427141:"),
+      // Quais d'On Air en StopPoint, car IDFM répond vide pour eux en StopArea.
+      recupererProchainsPassages("STIF:StopPoint:Q:427141:"),
       // Fauvettes 478203, confirmé sur place par l'utilisateur, à
       // reconfirmer en direct aux heures de service si des visites manquent.
-      recupererProchainsPassages("STIF:StopArea:SP:478203:"),
+      recupererProchainsPassages("STIF:StopPoint:Q:478203:"),
       // Saints Pères 10863, pas 10862, qui ne renvoie que la direction
       // sortante (opposée à Meaux).
-      recupererProchainsPassages("STIF:StopArea:SP:10863:"),
+      recupererProchainsPassages("STIF:StopPoint:Q:10863:"),
       recupererProchainsPassages("STIF:StopPoint:Q:19851:"),
     ]);
 
