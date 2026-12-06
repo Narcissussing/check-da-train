@@ -10,11 +10,10 @@ export const Carte = ({ titre, info, droite, children, className = "" }) => (
   </section>
 );
 
-export function Kpi({ libelle, detail, valeur, format, ton = "neutre", icone, grand, info, children }) {
+export function Kpi({ libelle, detail, valeur, format, ton = "neutre", info, children }) {
   const compte = useCompte(typeof valeur === "number" ? valeur : 0);
   return (
-    <section className={`kpi ton-${ton} arrive${grand ? " kpi--grand" : ""}`}>
-      {(typeof valeur === "number" || children) && <span className="kpi__filigrane"><Icone nom={icone} taille={110} trait={1.5} /></span>}
+    <section className={`kpi ton-${ton} arrive`}>
       <div><h2>{libelle}{info}</h2><p>{detail}</p></div>
       {children}
       <strong>{typeof valeur === "number" ? format(compte) : valeur}</strong>
@@ -68,8 +67,18 @@ export function couleurTemperature(t) {
   return `rgb(${ca.map((v, n) => Math.round(v + ((cb[n] - v) * (t - a)) / (b - a))).join(" ")})`;
 }
 
+export function PastilleTemperature({ temperature, prevu, fine }) {
+  const couleurs = temperature == null ? undefined : {
+    "--temperature": couleurTemperature(temperature),
+    color: temperature <= 3 && !prevu ? "#fff" : undefined,
+  };
+  return <span className="barre__temperature" data-prevue={prevu || undefined} style={couleurs} aria-hidden="true">
+    {!fine && temperature != null ? `${Math.round(temperature)}°` : ""}
+  </span>;
+}
+
 // barres : { cle, valeur, texte, nom, temperature?, prevu?, bulle: [titre, detail] }
-export function Barres({ barres, ton, haute, serre }) {
+export function Barres({ barres, ton, haute, serre, dense }) {
   const [ouverte, setOuverte] = useState(null);
   const zone = useRef(null);
   const max = Math.max(...barres.map((b) => b.valeur), 0.001);
@@ -80,13 +89,13 @@ export function Barres({ barres, ton, haute, serre }) {
     return () => document.removeEventListener("pointerdown", dehors);
   }, []);
   return (
-    <div ref={zone} className={`barres barres--${ton}${haute ? " barres--hautes" : ""}${serre ? " barres--serrees" : ""}`}>
+    <div ref={zone} className={`barres barres--${ton}${haute ? " barres--hautes" : ""}${serre ? " barres--serrees" : ""}${dense ? " barres--denses" : ""}`}>
       {barres.map((b, i) => (
         <button key={b.cle} type="button" className={`barre${b === sommet ? " barre--sommet" : ""}${b.prevu ? " barre--prevue" : ""}${b.valeur ? "" : " barre--vide"}`}
-          style={{ "--h": b.valeur / max, "--i": i }} data-bord={i < barres.length / 5 ? "gauche" : i >= barres.length * 0.8 ? "droite" : undefined}
+          style={{ "--h": b.valeur / max, "--i": i, "--etendue": b.etendue ?? 1 }} data-bord={i < barres.length / 3 ? "gauche" : i >= barres.length * 2 / 3 ? "droite" : undefined}
           aria-label={b.bulle.join(", ")} onClick={() => setOuverte(ouverte === b.cle ? null : b.cle)} data-ouverte={ouverte === b.cle || undefined}>
-          <span className="barre__zone"><span className="barre__valeur">{b.valeur ? b.texte : ""}</span><span className="barre__corps" /></span>
-          {b.temperature !== undefined && <span className="barre__temperature" style={b.temperature === null ? {} : { background: couleurTemperature(b.temperature), color: b.temperature <= 3 ? "#fff" : undefined }}>{b.temperature === null ? "" : `${Math.round(b.temperature) || 0}°`}</span>}
+          <span className="barre__zone">{b.valeur != null && !b.suite && <><span className="barre__valeur">{b.valeur && (!dense || b === sommet) ? b.texte : ""}</span><span className="barre__corps" /></>}</span>
+          {b.temperature !== undefined && <PastilleTemperature temperature={b.temperature} prevu={b.prevu} fine={dense} />}
           <span className="barre__nom">{b.nom}</span>
           <span className="bulle" aria-hidden="true"><b>{b.bulle[0]}</b>{b.bulle[1]}</span>
         </button>

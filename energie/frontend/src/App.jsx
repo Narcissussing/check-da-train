@@ -5,6 +5,7 @@ import { appeler } from "./api.js";
 import Formulaire from "./components/Formulaire.jsx";
 import Suggestion from "./components/Suggestion.jsx";
 import Icone from "./components/Icone.jsx";
+import { ICONE_COMPTEUR, NOMS, totalReleve } from "./format.js";
 import Volet from "./components/Volet.jsx";
 import { useGlisserPourFermer } from "./hooks/useGlisserPourFermer.js";
 import { mouvementReduit } from "./hooks/useCompte.js";
@@ -64,7 +65,15 @@ function Toast({ toast, onAnnuler, onFini }) {
   }, [toast.cle]);
   return (
     <div className={`toast${sort ? " toast--sort" : ""}`} role="status">
-      {toast.jeton && <Icone nom="coche" taille={18} trait={2.4} />}{toast.texte}
+      {toast.releves?.length ? toast.releves.map((r) => {
+        const total = totalReleve(r.compteur_id, r.consommation);
+        return (
+          <span key={r.compteur_id} className="toast__releve">
+            <span className="texte-accessible">{NOMS[r.compteur_id]}, {total} depuis le relevé précédent.</span>
+            <Icone nom={ICONE_COMPTEUR[r.compteur_id]} taille={16} /><span aria-hidden="true">{total}</span>
+          </span>
+        );
+      }) : <>{toast.jeton && <Icone nom="coche" taille={18} trait={2.4} />}{toast.texte}</>}
       {toast.jeton && <button type="button" disabled={sort} onClick={() => { setSort(true); onAnnuler(toast.jeton); }}>Annuler</button>}
     </div>
   );
@@ -145,10 +154,11 @@ export default function App() {
     document.title = nom && nom !== "Accueil" ? `${nom} · Énergie` : "Énergie";
   }, [chemin]);
 
-  const dire = (texte, jeton) => setToast({ texte, jeton, cle: Math.random() });
+  const dire = (texte) => setToast({ texte, cle: Math.random() });
   const enregistre = (reponse, texte) => {
     recevoir(reponse.tableau);
-    dire(texte, reponse.jeton);
+    setToast({ texte, jeton: reponse.jeton, cle: Math.random(),
+      releves: reponse.enregistres?.filter((r) => r.consommation != null) });
   };
   async function annuler(jeton) {
     try {

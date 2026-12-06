@@ -2,6 +2,8 @@ const JOUR = 86400000;
 export const enJours = (iso) => Date.parse(iso + "T00:00:00Z") / JOUR;
 export const enIso = (jours) => new Date(jours * JOUR).toISOString().slice(0, 10);
 export const ajouter = (iso, n) => enIso(enJours(iso) + n);
+// Un relevé du matin compte pour la veille.
+export const jourDe = (r) => (r.heure && r.heure < "12:00" ? ajouter(r.date, -1) : r.date);
 export const ecart = (a, b) => enJours(b) - enJours(a);
 export const aujourdhui = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 

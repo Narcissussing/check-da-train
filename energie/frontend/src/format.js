@@ -1,3 +1,7 @@
+import { jourDe } from "../../dates.js";
+
+export { jourDe };
+
 const nf = (min, max) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: min, maximumFractionDigits: max });
 const ENTIER = nf(0, 0);
 const DEUX = nf(2, 2);
@@ -11,6 +15,12 @@ export const centimes = (v) => `${v === 0 ? "0" : DEUX.format(v)} €`;
 export const degres = (v) => `${UN.format(v)} °C`;
 export const fourchette = ([a, b], f = euros) => (f(a) === f(b) ? f(a) : `${f(a)} – ${f(b)}`);
 export const UNITES = { chauffage: "kWh", eau: "m³" };
+export const ICONE_COMPTEUR = { chauffage: "flamme", eau: "goutte" };
+
+export function totalReleve(type, valeur) {
+  return `+${nombre(valeur)} ${UNITES[type]}`;
+}
+
 export const NOMS = { chauffage: "Chauffage", eau: "Eau" };
 
 const jour = (options) => {
@@ -35,6 +45,11 @@ export const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const moment = (r) => `${r.date} ${r.heure || "12:00"}`;
 export const heureParis = () => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
 export const quand = (r, aujourd) => `${r.date.slice(0, 4) === aujourd.slice(0, 4) ? dateCourte(r.date) : dateListe(r.date)}${r.heure ? ` ${r.heure}` : ""}`;
+
+export function quandComptable(r, aujourd) {
+  const date = jourDe(r);
+  return quand(date === r.date ? r : { date }, aujourd);
+}
 
 // « 1 404,5 » ou « 1404.5 » : null si vide, NaN si ce n'est pas un nombre.
 export function lireNombre(texte) {

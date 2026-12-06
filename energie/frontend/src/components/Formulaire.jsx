@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { appeler } from "../api.js";
-import { NOMS, UNITES, centimes, degres, heureParis, lireNombre, moment, nombre, quand } from "../format.js";
+import { NOMS, UNITES, centimes, degres, heureParis, jourDe, lireNombre, moment, nombre, quand } from "../format.js";
 import Calendrier from "./Calendrier.jsx";
 import Icone, { Tuile } from "./Icone.jsx";
 
@@ -8,7 +8,8 @@ import Icone, { Tuile } from "./Icone.jsx";
 function calculer(t, type, date, heure, texte) {
   const avant = t.releves.find((r) => r.compteur_id === type && moment(r) < moment({ date, heure }));
   const valeur = lireNombre(texte);
-  const prix = t.prix.filter((p) => p.compteur_id === type && p.debut <= date).at(-1)?.prix_unitaire;
+  const jour = jourDe({ date, heure });
+  const prix = t.prix.filter((p) => p.compteur_id === type && p.debut <= jour).at(-1)?.prix_unitaire;
   const ecart = valeur === null || Number.isNaN(valeur) || !avant ? null : valeur - avant.valeur;
   return { avant, ecart, montant: ecart !== null && ecart >= 0 && prix ? ecart * prix : null };
 }

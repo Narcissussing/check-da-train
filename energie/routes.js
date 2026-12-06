@@ -29,7 +29,7 @@ const abonnes = new Set();
 async function lireBase() {
   const lire = async (sql) => (await db.query(sql)).rows;
   const [releves, prix, charges, factures, temperatures] = await Promise.all([
-    lire("SELECT * FROM energie.v_releves ORDER BY date, compteur_id"),
+    lire("SELECT * FROM energie.v_releves ORDER BY date, COALESCE(heure, '12:00'), compteur_id"),
     lire("SELECT compteur_id, debut, prix_unitaire, estime, source FROM energie.prix ORDER BY debut"),
     lire("SELECT compteur_id, libelle, nature, montant, periodicite, debut, fin FROM energie.charges ORDER BY id"),
     lire("SELECT compteur_id, type, date, consommation, abonnement, montant FROM energie.factures ORDER BY date"),
@@ -155,7 +155,12 @@ api.post("/releves", async (req, res) => {
     if (!avant.length) throw new Refus("Rien à enregistrer", "chauffage");
     return avant;
   });
-  res.status(201).json({ jeton: garder(etats), tableau: await lireTout() });
+  const tableau = await lireTout();
+  const enregistres = etats.filter((e) => e.type === "releve").flatMap(({ compteur, date, heure }) => {
+    const releve = tableau.releves.find((r) => r.compteur_id === compteur && r.date === date && r.heure === heure);
+    return releve ? [{ compteur_id: releve.compteur_id, consommation: releve.consommation }] : [];
+  });
+  res.status(201).json({ jeton: garder(etats), tableau, enregistres });
 });
 
 api.put("/releves/:id", async (req, res) => {

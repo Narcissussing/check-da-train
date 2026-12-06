@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { dateAnnee, dateCourte, moisAnnee, moisCourt } from "../format.js";
+import { dateAnnee, dateCourte, jourDe, moisAnnee, moisCourt } from "../format.js";
 import Icone from "./Icone.jsx";
 import Volet from "./Volet.jsx";
 
@@ -12,7 +12,7 @@ const decaler = (m, n) => {
 
 // Repris de Chow : le titre du mois ouvre les mois, l'année ouvre les années, pas de jour futur.
 // Tout est calculé en UTC sur des dates texte : aucun décalage d'un jour autour de minuit.
-function Grille({ valeur, min, max, marques, onChoisir }) {
+export function Grille({ valeur, min, max, marques, onChoisir, plage }) {
   const [mois, setMois] = useState(valeur.slice(0, 7));
   const [vue, setVue] = useState("jours");
   const annee = Number(mois.slice(0, 4));
@@ -33,8 +33,8 @@ function Grille({ valeur, min, max, marques, onChoisir }) {
           {JOURS.map((j, i) => <span key={i}>{j}</span>)}
           {Array.from({ length: vides }, (_, i) => <i key={i} />)}
           {Array.from({ length: nb }, (_, i) => `${mois}-${deux(i + 1)}`).map((j) => (
-            <button key={j} type="button" disabled={j < min || j > max} aria-pressed={j === valeur} aria-current={j === max ? "date" : undefined} aria-label={dateAnnee(j)} onClick={() => onChoisir(j)}>
-              {Number(j.slice(8))}<small>{marques.get(j)?.map((t) => <em key={t} className={`point--${t}`} />)}</small>
+            <button key={j} type="button" disabled={j < min || j > max} data-dans-plage={plage?.fin && j > plage.debut && j < plage.fin || undefined} aria-pressed={plage ? j === plage.debut || j === plage.fin : j === valeur} aria-current={j === max ? "date" : undefined} aria-label={dateAnnee(j)} onClick={() => onChoisir(j)}>
+              {Number(j.slice(8))}<small>{marques?.get(j)?.map((t) => <em key={t} className={`point--${t}`} />)}</small>
             </button>
           ))}
         </div>
@@ -47,7 +47,10 @@ function Grille({ valeur, min, max, marques, onChoisir }) {
 
 export default function Calendrier({ valeur, heure, max, releves, onChange, onHeure }) {
   const marques = new Map();
-  for (const r of releves) marques.set(r.date, [...new Set([...(marques.get(r.date) ?? []), r.compteur_id])]);
+  for (const r of releves) {
+    const jour = jourDe(r);
+    marques.set(jour, [...new Set([...(marques.get(jour) ?? []), r.compteur_id])]);
+  }
   return (
     <Volet nom="Date" classe="volet--calendrier" largeur={300} proprietes={{ className: "formulaire__date", "aria-label": `Date : ${dateAnnee(valeur)}` }} bouton={<><Icone nom="calendrier" taille={16} />{dateCourte(valeur)} {heure}</>}>
       {(fermer) => (

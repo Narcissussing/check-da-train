@@ -1,4 +1,4 @@
-import { ajouter, enIso, enJours, jours, moment, morceaux, partDe, partDuJour } from "./dates.js";
+import { ajouter, enIso, enJours, jourDe, jours, moment, morceaux, partDe, partDuJour } from "./dates.js";
 
 // Période de chauffe de l'immeuble : du 15 octobre au 15 avril.
 export const enChauffe = (iso) => iso.slice(5) >= "10-15" || iso.slice(5) <= "04-15";
@@ -53,15 +53,42 @@ function rythmeRecent(releves) {
   return nb ? total / nb : 0;
 }
 
-// Barres des graphiques : une période d'au moins un jour chacune.
-function barres(releves) {
+// Les relevés du même jour comptable partagent une barre.
+function barres(releves, temperature) {
   const liste = [];
   for (const r of releves.filter((l) => l.date_avant)) {
     const b = liste.at(-1);
-    if (b && b.jours < 0.95) Object.assign(b, { fin: r.date, conso: b.conso + r.consommation, jours: b.jours + r.jours });
-    else liste.push({ debut: r.date_avant, fin: r.date, conso: r.consommation, jours: r.jours });
+    const fin = jourDe(r);
+    if (b && (b.fin === fin || b.jours < 0.75)) {
+      b.fin = fin;
+      b.dernier = r;
+      b.conso += r.consommation;
+      b.jours += r.jours;
+    } else {
+      liste.push({ debut: jourDe({ date: r.date_avant, heure: r.heure_avant }), fin, conso: r.consommation, jours: r.jours, premier: r, dernier: r });
+    }
   }
-  return liste.filter((b) => b.jours >= 0.95).map((b) => ({ debut: b.debut, fin: b.fin, jours: b.jours, parJour: arrondi(b.conso / b.jours, 4) }));
+  return liste.filter((b) => b.jours >= 0.75).map(({ debut, fin, conso, jours, premier, dernier }) => {
+    const barre = { debut, fin, jours, parJour: arrondi(conso / jours, 4) };
+    if (!temperature) return barre;
+    const portions = morceaux(premier.date_avant, partDe(premier.heure_avant), dernier.date, partDe(dernier.heure))
+      .map(([date, part]) => ({ t: temperature(date), part }));
+    const duree = somme(portions.map((p) => p.part));
+    barre.temperature = duree && portions.every((p) => p.t !== null)
+      ? arrondi(somme(portions.map((p) => p.t * p.part)) / duree, 1)
+      : null;
+    return barre;
+  });
+}
+
+function quotidien(rythmes, prix, temperature) {
+  return rythmes.flatMap((periode) => {
+    const debut = ajouter(periode.debut, 1);
+    return jours(debut, ajouter(periode.fin, 1)).map((date) => ({
+      date, valeur: periode.parJour, cout: periode.parJour * (valable(prix, date)?.prix_unitaire ?? 0),
+      debut, fin: periode.fin, ...(temperature && { temperature: temperature(date) }),
+    }));
+  });
 }
 
 // Droite k × degrés au plus près des consommations ; null sans degrés.
@@ -182,7 +209,7 @@ export function tableau({ releves, prix, charges, factures, temperatures: reglag
   const parJour = new Map();
   for (const p of periodes) for (const j of p.jours) parJour.set(j.jour, (parJour.get(j.jour) ?? 0) + (p.kwh * j.part) / duree(p));
   const anneeCourante = Number(aujourd.slice(0, 4));
-  const premiere = rc.length ? Number(rc[0].date.slice(0, 4)) : anneeCourante;
+  const premiere = rc.length ? Number(jourDe(rc[0]).slice(0, 4)) : anneeCourante;
   const mois = {};
   for (let a = premiere; a <= anneeCourante + 1; a++) {
     for (let m = 1; m <= 12; m++) {
@@ -217,11 +244,11 @@ export function tableau({ releves, prix, charges, factures, temperatures: reglag
 
   // Bilan des relevés faits après `debut` et jusqu'à `fin`, complété par l'estimation des jours restants.
   const bilan = (debut, fin) => {
-    const lus = rc.filter((r) => r.date_avant && r.date > debut && r.date <= fin);
+    const lus = rc.filter((r) => r.date_avant && jourDe(r) > debut && jourDe(r) <= fin);
     const reste = dernierC && fin > dernierC.date ? jours(dernierC.date > debut ? dernierC.date : debut, ajouter(fin, 1)) : [];
     const reel = somme(lus.map((r) => r.consommation));
     const cout = [0, 1].map((i) => {
-      const prixLu = somme(lus.map((r) => r.consommation * prixDe(r.date)[i]));
+      const prixLu = somme(lus.map((r) => r.consommation * prixDe(jourDe(r))[i]));
       return prixLu + somme(reste.map((j) => aEstimer(j) * estimation(j)[i] * prixDe(j)[i]));
     });
     // Période en cours : ce que le compteur affiche maintenant compte déjà.
@@ -272,12 +299,19 @@ export function tableau({ releves, prix, charges, factures, temperatures: reglag
   const consos = fe.filter((f) => f.type === "consommation");
   const derniereFacture = consos.at(-1);
   const dejaFacture = somme(consos.map((f) => f.consommation ?? 0));
-  const aFacturer = eauDirect ? Math.max(0, Math.floor(eauDirect.index - (re[0]?.valeur ?? 0) - dejaFacture)) : 0;
+  const indexFacture = (re[0]?.valeur ?? 0) + dejaFacture;
+  const aFacturer = eauDirect ? Math.max(0, Math.floor(arrondi(eauDirect.index - indexFacture, 6))) : 0;
+  const abonnement = derniereFacture?.abonnement ?? 0;
+  const abonnementMois = abonnement / 6;
+  const eauMois = rythmeE * 30.4 * (prixEau?.prix_unitaire ?? 0);
   let moisFacture = null;
   if (derniereFacture) {
     const [a, m] = derniereFacture.date.split("-").map(Number);
     moisFacture = m >= 6 && m < 12 ? `${a}-12` : `${m === 12 ? a + 1 : a}-06`;
   }
+
+  const rythmeChauffage = barres(rc, T.de);
+  const rythmeEau = barres(re);
 
   return {
     aujourd, consigne, lieu: meteo.lieu, exterieur: meteo.actuelle ?? T.de(aujourd),
@@ -288,20 +322,25 @@ export function tableau({ releves, prix, charges, factures, temperatures: reglag
       eau: dernierE && { ...eauDirect, dernier: dernierE, prix: prixEau?.prix_unitaire ?? null, parJour: rythmeE },
     },
     chauffage: {
-      prixBornes: prixDe(aujourd), annees, saisons, mois, conseils, anneeConseil: suivante, provisions: provisionsSuivantes, prixSuivant,
+      prixBornes: prixDe(aujourd), annees, saisons, mois, conseils,
+      parConsigne: possible ? Array.from({ length: 19 }, (_, i) => {
+        const consigne = 16 + i / 2;
+        return { consigne, remboursement: remboursementA(consigne) };
+      }) : [],
+      anneeConseil: suivante, provisions: provisionsSuivantes, prixSuivant,
       calibration: { releves: nbSaison, objectif: RELEVES_POUR_CALIBRER, calibre },
-      prochains: Array.from({ length: 7 }, (_, i) => enIso(enJours(aujourd) + 1 + i)).map((date) => ({
-        date, temperature: T.de(date), kwh: arrondi(milieu(date), 1), cout: arrondi(milieu(date) * (prixActuel?.prix_unitaire ?? 0)),
-      })),
       horsGaz: charges.filter((l) => l.nature === "hors-consommation"),
     },
     eau: {
-      prix: prixEau?.prix_unitaire ?? null, parMois: arrondi(rythmeE * 30.4, 1), coutMois: arrondi(rythmeE * 30.4 * (prixEau?.prix_unitaire ?? 0)),
+      prix: prixEau?.prix_unitaire ?? null, parMois: arrondi(rythmeE * 30.4, 1), eauMois: arrondi(eauMois), abonnementMois: arrondi(abonnementMois), coutMois: arrondi(eauMois + abonnementMois),
       dejaFacture: arrondi(somme(fe.map((f) => f.montant ?? 0))), factures: fe.toReversed(),
-      prochaine: moisFacture && { mois: moisFacture, m3: aFacturer, prix: prixEau.prix_unitaire, abonnement: derniereFacture.abonnement ?? 0, montant: arrondi(aFacturer * prixEau.prix_unitaire + (derniereFacture.abonnement ?? 0)) },
-      litres: barres(re).map((b) => ({ date: b.fin, litres: Math.round(b.parJour * 1000) })),
+      prochaine: moisFacture && prixEau && { mois: moisFacture, m3: aFacturer, de: indexFacture, a: indexFacture + aFacturer, prix: prixEau.prix_unitaire, abonnement, montant: arrondi(aFacturer * prixEau.prix_unitaire + abonnement) },
+      litres: rythmeEau.map((b) => ({ date: b.fin, litres: Math.round(b.parJour * 1000) })),
     },
-    rythmes: { chauffage: barres(rc), eau: barres(re) },
+    rythmes: { chauffage: rythmeChauffage, eau: rythmeEau },
+    quotidien: { chauffage: quotidien(rythmeChauffage, pc, T.de), eau: quotidien(rythmeEau, pe) },
+    temperaturesGraphique: Object.fromEntries(jours(rc[0] ? jourDe(rc[0]) : ajouter(aujourd, -7), ajouter(aujourd, 1))
+      .map((date) => [date, T.de(date)])),
     releves: releves.toSorted((a, b) => moment(b).localeCompare(moment(a)) || a.compteur_id.localeCompare(b.compteur_id)),
     reglages,
   };

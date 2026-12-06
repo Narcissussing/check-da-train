@@ -22,7 +22,7 @@ SELECT e.id, e.compteur_id, e.date, to_char(e.heure, 'HH24:MI') AS heure, e.vale
 FROM ecarts e
 LEFT JOIN LATERAL (
     SELECT prix_unitaire, estime FROM energie.prix
-    WHERE compteur_id = e.compteur_id AND debut <= e.date ORDER BY debut DESC LIMIT 1
+    WHERE compteur_id = e.compteur_id AND debut <= e.date - CASE WHEN e.heure < TIME '12:00' THEN 1 ELSE 0 END ORDER BY debut DESC LIMIT 1
 ) p ON true
 LEFT JOIN LATERAL (
     SELECT consigne FROM energie.temperatures

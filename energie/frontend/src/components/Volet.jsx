@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useGlisserPourFermer } from "../hooks/useGlisserPourFermer.js";
 import Icone from "./Icone.jsx";
 
@@ -6,28 +6,37 @@ const MARGE = 12;
 
 // Fenêtre ancrée à son bouton, toujours entière à l'écran ; feuille du bas sur téléphone.
 // Dessinée au-dessus de tout par le navigateur : ni carte ni barre ne peut la couper.
-export default function Volet({ nom, classe = "", bouton, proprietes, largeur, children, entete = true }) {
+export default function Volet({ nom, classe = "", bouton, proprietes, largeur, children, entete = true, onOuverture }) {
   const volet = useRef(null);
   const declencheur = useRef(null);
   const fermer = useCallback(() => volet.current?.hidePopover(), []);
   useGlisserPourFermer(volet, fermer);
 
+  const positionner = useCallback(() => {
+    const panneau = volet.current;
+    if (!panneau?.matches(":popover-open")) return;
+    const b = declencheur.current.getBoundingClientRect();
+    const l = Math.min(Math.max(largeur, 0), document.documentElement.clientWidth - 2 * MARGE);
+    const h = panneau.offsetHeight;
+    const dessous = b.bottom + 6 + h <= window.innerHeight - MARGE;
+    const haut = dessous ? b.bottom + 6 : Math.max(MARGE, b.top - 6 - h);
+    const x = b.left + b.width / 2 < window.innerWidth / 2 ? b.left : b.right - l;
+    panneau.style.setProperty("--x", `${Math.min(Math.max(MARGE, x), document.documentElement.clientWidth - l - MARGE)}px`);
+    panneau.style.setProperty("--y", `${Math.min(haut, Math.max(MARGE, window.innerHeight - h - MARGE))}px`);
+    panneau.style.setProperty("--l", `${l}px`);
+    panneau.style.transformOrigin = dessous ? "top" : "bottom";
+  }, [largeur]);
+
+  useEffect(() => {
+    const observateur = new ResizeObserver(positionner);
+    observateur.observe(volet.current);
+    return () => observateur.disconnect();
+  }, [positionner]);
+
   function placer(e) {
     if (e.target !== volet.current || e.newState !== "open") return;
-    const b = declencheur.current.getBoundingClientRect();
-    const l = Math.max(largeur, 0);
-    // La hauteur n'est connue qu'une fois la fenêtre affichée.
-    requestAnimationFrame(() => {
-      if (!volet.current) return;
-      const h = volet.current.offsetHeight;
-      const dessous = b.bottom + 6 + h <= window.innerHeight - MARGE;
-      const haut = dessous ? b.bottom + 6 : Math.max(MARGE, b.top - 6 - h);
-      volet.current.style.setProperty("--y", `${Math.min(haut, Math.max(MARGE, window.innerHeight - h - MARGE))}px`);
-      volet.current.style.transformOrigin = dessous ? "top" : "bottom";
-    });
-    const x = b.left + b.width / 2 < window.innerWidth / 2 ? b.left : b.right - l;
-    volet.current.style.setProperty("--x", `${Math.min(Math.max(MARGE, x), document.documentElement.clientWidth - l - MARGE)}px`);
-    volet.current.style.setProperty("--l", `${l}px`);
+    onOuverture?.();
+    requestAnimationFrame(positionner);
   }
 
   return (

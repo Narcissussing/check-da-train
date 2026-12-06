@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { calibrer, consigneConseillee, regrouper, tableau, temperatures, verifierIndex } from "../calculs.js";
-import { ajouter, estDate, jours, partDuJour } from "../dates.js";
+import { ajouter, estDate, jourDe, jours, enJours, partDe, partDuJour } from "../dates.js";
 
 const periode = (debut, n, t, consigne, k, apports) => ({
   debut, fin: ajouter(debut, n), consigne, jours: Array(n).fill({ t, part: 1 }), kwh: n * k * Math.max(0, consigne - apports - t),
@@ -51,6 +51,8 @@ test("une base vide ne casse pas le tableau", () => {
   const t = tableau({ releves: [], prix: [], charges: [], factures: [], temperatures: [], meteo: { lieu: "Trilport", jours: [], actuelle: null }, aujourd: "2026-12-02" });
   assert.equal(t.compteurs.chauffage, undefined);
   assert.deepEqual(t.releves, []);
+  assert.deepEqual(t.chauffage.parConsigne, []);
+  assert.deepEqual(t.quotidien, { chauffage: [], eau: [] });
 });
 
 const eau = (aujourd, maintenant, heure = null) => tableau({
@@ -104,4 +106,116 @@ test("une hausse récente accélère l'estimation sans s'emballer", () => {
   const sans = calculer(base);
   const avec = calculer([...base, ligne("2026-12-02", "13:29", 1409, "2026-12-02", "09:00", 5, 0.1868, 23)]);
   assert.ok(avec > sans * 1.05 && avec < sans * 1.5, `${sans} puis ${avec}`);
+});
+
+test("seuls les relevés d’avant midi comptent la veille", () => {
+  const date = "2027-01-01";
+  assert.equal(jourDe({ date, heure: "11:59" }), "2026-12-31");
+  assert.equal(jourDe({ date, heure: "12:00" }), date);
+  assert.equal(jourDe({ date, heure: null }), date);
+});
+
+test("l’eau regroupe les relevés par jour et conserve l’heure du dernier index", () => {
+  const releves = [
+    { date: "2026-12-01", heure: "13:00", valeur: 20 },
+    { date: "2026-12-02", heure: "13:00", valeur: 21, date_avant: "2026-12-01", heure_avant: "13:00", consommation: 1, jours: 1 },
+    { date: "2026-12-03", heure: "11:30", valeur: 22, date_avant: "2026-12-02", heure_avant: "13:00", consommation: 1, jours: 0.9375 },
+    { date: "2026-12-04", heure: "09:30", valeur: 23, date_avant: "2026-12-03", heure_avant: "11:30", consommation: 1, jours: 22 / 24 },
+  ].map((r) => ({ ...r, compteur_id: "eau" }));
+  const base = {
+    releves, prix: [{ compteur_id: "eau", debut: "2026-01-01", prix_unitaire: 5 }],
+    charges: [], temperatures: [], meteo: { jours: [] },
+    aujourd: "2026-12-04", maintenant: new Date("2026-12-04T08:30:00Z"),
+  };
+  const sans = tableau({ ...base, factures: [] });
+  assert.deepEqual(sans.eau.litres, [{ date: "2026-12-02", litres: 1032 }, { date: "2026-12-03", litres: 1091 }]);
+  assert.equal(sans.compteurs.eau.index, 23);
+  assert.equal(sans.compteurs.eau.dernier.heure, "09:30");
+  assert.equal(sans.eau.abonnementMois, 0);
+  assert.equal(sans.eau.coutMois, sans.eau.eauMois);
+  const avec = tableau({ ...base, factures: [
+    { compteur_id: "eau", type: "consommation", date: "2026-07-01", consommation: 2, abonnement: 18, montant: 28 },
+  ] });
+  assert.equal(avec.eau.abonnementMois, 3);
+  assert.equal(avec.eau.coutMois, sans.eau.coutMois + 3);
+  assert.deepEqual(avec.eau.prochaine, { mois: "2026-12", m3: 1, de: 22, a: 23, prix: 5, abonnement: 18, montant: 23 });
+});
+
+test("un relevé du 1er janvier au matin entre dans le bilan précédent", () => {
+  const t = tableau({
+    releves: [
+      { compteur_id: "chauffage", date: "2026-12-31", heure: "09:00", valeur: 100 },
+      { compteur_id: "chauffage", date: "2027-01-01", heure: "09:00", valeur: 110, date_avant: "2026-12-31",
+        heure_avant: "09:00", consommation: 10, jours: 1, montant: 2 },
+    ],
+    prix: [
+      { compteur_id: "chauffage", debut: "2026-01-01", prix_unitaire: 0.2 },
+      { compteur_id: "chauffage", debut: "2027-01-01", prix_unitaire: 0.4 },
+    ],
+    charges: [], factures: [], temperatures: [], meteo: { jours: [] },
+    aujourd: "2027-01-01", maintenant: new Date("2027-01-01T08:00:00Z"),
+  });
+  assert.equal(t.chauffage.annees[0].reel, 10);
+  assert.deepEqual(t.chauffage.annees[0].cout, [2, 2]);
+  assert.equal(t.chauffage.annees[1].reel, 0);
+});
+
+test("le cadran calcule les mêmes remboursements que les conseils", () => {
+  const releves = [
+    { compteur_id: "chauffage", date: "2026-10-15", valeur: 100 },
+    { compteur_id: "chauffage", date: "2026-12-01", valeur: 300, date_avant: "2026-10-15",
+      consommation: 200, jours: 47, consigne: 21, montant: 40 },
+  ];
+  const t = tableau({
+    releves, prix: [{ compteur_id: "chauffage", debut: "2026-01-01", prix_unitaire: 0.2 }],
+    charges: [{ nature: "provision", periodicite: "mois", debut: "2026-01-01", montant: 40 }],
+    factures: [], temperatures: [{ debut: "2026-10-15", consigne: 21 }],
+    meteo: { jours: jours("2026-01-01", "2026-12-02").map((date) => ({ date, moyenne: 7, prevision: false })) },
+    aujourd: "2026-12-01", maintenant: new Date("2026-12-01T11:00:00Z"),
+  });
+  const { conseils, parConsigne } = t.chauffage;
+  assert.equal(parConsigne.length, 19);
+  assert.equal(parConsigne[0].consigne, 16);
+  assert.equal(parConsigne.at(-1).consigne, 25);
+  for (const { comparaison } of conseils) {
+    for (const x of comparaison.filter(({ consigne }) => consigne >= 16 && consigne <= 25)) {
+      assert.deepEqual(parConsigne.find((v) => v.consigne === x.consigne), x);
+    }
+  }
+});
+
+function historique(compteur_id, index) {
+  return index.map(([date, heure, valeur], i) => {
+    const avant = index[i - 1];
+    if (!avant) return { compteur_id, date, heure, valeur };
+    const [date_avant, heure_avant, valeurAvant] = avant;
+    return { compteur_id, date, heure, valeur, date_avant, heure_avant, consommation: valeur - valeurAvant,
+      jours: enJours(date) - enJours(date_avant) + partDe(heure) - partDe(heure_avant) };
+  });
+}
+
+function tableauGraphique(releves, aujourd, meteo = []) {
+  return tableau({ releves, charges: [], factures: [], temperatures: [],
+    meteo: { jours: meteo }, aujourd, maintenant: new Date(`${aujourd}T15:00:00Z`),
+    prix: [{ compteur_id: "chauffage", debut: "2026-01-01", prix_unitaire: 0.2 }] });
+}
+
+test("les moyennes des relevés couvrent chaque jour comptable et utilisent son prix", () => {
+  const releves = historique("chauffage", [
+    ["2026-11-25", "13:00", 100], ["2026-11-29", "13:00", 140],
+    ["2026-12-02", "13:00", 176], ["2026-12-03", "13:00", 186], ["2026-12-04", "10:00", 201],
+  ]);
+  const t = tableauGraphique(releves, "2026-12-04");
+  const { chauffage } = t.quotidien;
+  assert.equal(chauffage[0].date, "2026-11-26");
+  assert.equal(chauffage.at(-1).date, "2026-12-03");
+  const j = chauffage.find((r) => r.date === "2026-12-01");
+  assert.deepEqual(j, { date: "2026-12-01", valeur: 12, cout: 12 * 0.2, debut: "2026-11-30", fin: "2026-12-02", temperature: null });
+});
+
+test("la température d’une période est pondérée par les heures lues", () => {
+  const releves = historique("chauffage", [["2026-12-01", "18:00", 20], ["2026-12-02", "18:00", 30]]);
+  const meteo = [{ date: "2026-12-01", moyenne: 2, prevision: true }, { date: "2026-12-02", moyenne: 10, prevision: true }];
+  assert.equal(tableauGraphique(releves, "2026-12-02", meteo).rythmes.chauffage[0].temperature, 8);
+  assert.equal(tableauGraphique(releves, "2026-12-02", meteo.slice(0, 1)).rythmes.chauffage[0].temperature, null);
 });

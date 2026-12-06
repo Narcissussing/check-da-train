@@ -158,4 +158,4 @@ export function CarteCompteur({ type, compteur, montant, format = euros, legende
   );
 }
 
-export const detailCompteur = (type, t) => (type === "chauffage" ? `${dixieme(t.compteurs.chauffage.parJour)} kWh / jour` : `${dixieme(t.eau.parMois)} m³ / mois`);
+export const detailCompteur = (type, t) => (type === "chauffage" ? `${dixieme(t.compteurs.chauffage.parSeconde * 86400)} kWh / jour` : `${dixieme(t.eau.parMois)} m³ / mois`);

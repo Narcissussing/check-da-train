@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { appeler } from "../api.js";
-import { Barres, Carte, Segments } from "../components/Blocs.jsx";
+import { Carte, Segments } from "../components/Blocs.jsx";
 import Formulaire from "../components/Formulaire.jsx";
+import GraphiquePeriode from "../components/GraphiquePeriode.jsx";
 import Icone, { Tuile } from "../components/Icone.jsx";
-import { UNITES, centimes, dateAnnee, dateChiffres, dixieme, nombre, quand } from "../format.js";
+import { UNITES, centimes, dateAnnee, nombre, quandComptable } from "../format.js";
 import { detailReleve } from "./Accueil.jsx";
 
 export default function Releves({ t, ouvrir, enregistre, dire }) {
@@ -12,7 +13,6 @@ export default function Releves({ t, ouvrir, enregistre, dire }) {
   const [part, setPart] = useState(null);
   const liste = t.releves.filter((r) => filtre === "tout" || r.compteur_id === filtre);
   const type = filtre === "eau" ? "eau" : "chauffage";
-  const rythme = t.rythmes[type].filter((r) => r.jours < 100).slice(-11);
 
   async function supprimer(r) {
     if (part) return;
@@ -40,7 +40,7 @@ export default function Releves({ t, ouvrir, enregistre, dire }) {
             <li key={r.id} className={`releve${part === r.id ? " releve--part" : ""}`} style={{ "--i": i % 10 }}>
               <div>
                 <Tuile nom={r.compteur_id === "eau" ? "goutte" : "flamme"} ton={r.compteur_id} />
-                <div className="releve__textes"><b>{quand(r, t.aujourd)}</b><p>{detailReleve(r)}</p></div>
+                <div className="releve__textes"><b>{quandComptable(r, t.aujourd)}</b><p>{detailReleve(r)}</p></div>
                 <span className={`puce ton-${r.compteur_id}`}>{r.montant === null ? "départ" : centimes(r.montant)}</span>
                 <strong>{nombre(r.valeur)} {UNITES[r.compteur_id]}</strong>
                 <button type="button" className="bouton-icone" aria-label={`Modifier le relevé du ${dateAnnee(r.date)}`} onClick={() => ouvrir(r, supprimer)}><Icone nom="crayon" taille={17} /></button>
@@ -52,14 +52,7 @@ export default function Releves({ t, ouvrir, enregistre, dire }) {
         </Carte>
         <div className="colonne">
           <section className="carte carte--formulaire arrive"><Formulaire t={t} key={t.aujourd} onEnregistre={enregistre} /></section>
-          {rythme.length > 1 && (
-            <Carte titre={type === "eau" ? "Litres par jour" : "kWh par jour"}>
-              <Barres key={type} ton={type} serre barres={rythme.map((r) => {
-                const v = type === "eau" ? Math.round(r.parJour * 1000) : Math.round(r.parJour * 10) / 10;
-                return { cle: r.fin, valeur: v, texte: dixieme(v), nom: dateChiffres(r.fin), bulle: [`${dateChiffres(r.debut)} au ${dateChiffres(r.fin)}`, `${dixieme(v)} ${type === "eau" ? "litres" : "kWh"} par jour`] };
-              })} />
-            </Carte>
-          )}
+          <GraphiquePeriode key={type} t={t} id={`releves-${type}`} type={type} />
         </div>
       </div>
     </>

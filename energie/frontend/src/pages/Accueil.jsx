@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom";
-import { Barres, Carte, Kpi, Ligne } from "../components/Blocs.jsx";
+import { Carte, Kpi, Ligne } from "../components/Blocs.jsx";
 import { CarteCompteur, detailCompteur } from "../components/Compteurs.jsx";
+import DepuisReleve from "../components/DepuisReleve.jsx";
+import GraphiquePeriode from "../components/GraphiquePeriode.jsx";
 import Icone from "../components/Icone.jsx";
 import { Info } from "../components/Volet.jsx";
-import { UNITES, centimes, dateLongue, degres, dixieme, euros, fourchette, initialeJour, majuscule, moisAnnee, nomMois, nombre, quand } from "../format.js";
+import { UNITES, centimes, dateLongue, degres, euros, fourchette, majuscule, moisAnnee, nombre, quandComptable } from "../format.js";
 
 export const detailReleve = (r) => {
   if (r.consommation === null) return "départ";
@@ -17,8 +19,18 @@ export const infoRemboursement = (a, prix) => a.remboursement && (
   ]} note={prix[0] !== prix[1] ? `Prix ${a.annee} pas encore connu : entre ${nombre(prix[0])} € et ${nombre(prix[1])} € le kWh.` : null} />
 );
 
+export const plageIndexEau = (p) => `de ${nombre(p.de)} à ${nombre(p.a)}`;
+
 export const infoFacture = (p) => p && (
-  <Info titre={majuscule(moisAnnee(p.mois))} lignes={[["goutte", `${nombre(p.m3)} m³ × ${centimes(p.prix)}`, centimes(p.montant - p.abonnement)], ["calendrier", "Abonnement", centimes(p.abonnement)], ["euro", "Facture", centimes(p.montant)]]} note="Si le compteur était relevé aujourd’hui." />
+  <Info titre={majuscule(moisAnnee(p.mois))} lignes={[["goutte", `${nombre(p.m3)} m³ · ${plageIndexEau(p)}`, centimes(p.montant - p.abonnement)], ["calendrier", "Abonnement", centimes(p.abonnement)], ["euro", "Facture", centimes(p.montant)]]} note="Si le compteur était relevé aujourd’hui." />
+);
+
+export const infoEauMois = (e) => (
+  <Info titre="Eau par mois" lignes={[
+    ["goutte", e.prix === null ? "Eau" : `Eau, ${centimes(e.prix)} le m³`, centimes(e.eauMois)],
+    ["calendrier", "Abonnement", centimes(e.abonnementMois)],
+    ["euro", "Par mois", centimes(e.coutMois)],
+  ]} />
 );
 
 export function JaugeRemboursement({ a }) {
@@ -34,9 +46,6 @@ export function JaugeRemboursement({ a }) {
 export default function Accueil({ t }) {
   const { chauffage, eau } = t.compteurs;
   const annee = t.chauffage.annees.at(-1);
-  const conseil = t.chauffage.conseils.find((c) => c.minimum === 30);
-  const semaine = t.chauffage.prochains;
-  const avecMeteo = semaine.every((j) => j.temperature !== null);
   return (
     <>
       <div className="titre">
@@ -48,26 +57,21 @@ export default function Accueil({ t }) {
       </div>
       <div className="grille grille--2">
         {chauffage && <CarteCompteur type="chauffage" compteur={chauffage} montant={annee?.coutReel ?? null} legende={annee?.annee} detail={detailCompteur("chauffage", t)} />}
-        {eau && <CarteCompteur type="eau" compteur={eau} montant={t.eau.prochaine?.montant ?? null} legende={t.eau.prochaine ? nomMois(t.eau.prochaine.mois) : ""} info={infoFacture(t.eau.prochaine)} detail={detailCompteur("eau", t)} />}
+        {eau && <CarteCompteur type="eau" compteur={eau} montant={t.eau.coutMois} legende="par mois" info={infoEauMois(t.eau)} detail={detailCompteur("eau", t)} />}
       </div>
       <div className="grille grille--large">
         {annee?.remboursement && (
-          <Kpi libelle="Remboursement" detail={`mars ${annee.annee + 1}`} info={infoRemboursement(annee, t.chauffage.prixBornes)} icone="retour" ton="vert-clair" valeur={fourchette(annee.remboursement)}>
+          <Kpi libelle="Remboursement" detail={`mars ${annee.annee + 1}`} info={infoRemboursement(annee, t.chauffage.prixBornes)} ton="vert-clair" valeur={fourchette(annee.remboursement)}>
             <JaugeRemboursement a={annee} />
           </Kpi>
         )}
-        {conseil?.consigne && <Kpi grand libelle="Consigne" detail={<><Icone nom="maison" taille={13} trait={2} />{degres(t.consigne)}</>} info={<Info titre="Consigne conseillée" lignes={[["thermo", `À ${degres(conseil.consigne)} en ${t.chauffage.anneeConseil}`, fourchette(conseil.comparaison.find((x) => x.consigne === conseil.consigne).remboursement)]]} note="La plus chaude qui garde au moins 30 € de remboursement." />} icone="thermo" ton="ambre" valeur={conseil.consigne} format={degres} />}
+        <DepuisReleve releves={t.releves} />
       </div>
       <div className="grille grille--large">
-        <Carte titre="7 jours" droite={<strong>{euros(semaine.reduce((s, j) => s + j.cout, 0))}</strong>}>
-          <Barres ton="chauffage" haute barres={semaine.map((j) => ({
-            cle: j.date, valeur: j.kwh, texte: dixieme(j.kwh), nom: initialeJour(j.date), temperature: avecMeteo ? j.temperature : undefined,
-            bulle: [majuscule(dateLongue(j.date)), `${dixieme(j.kwh)} kWh · ${centimes(j.cout)}`],
-          }))} />
-        </Carte>
+        <GraphiquePeriode t={t} id="accueil-chauffage" type="chauffage" haute />
         <Carte titre="Derniers relevés" droite={<Link to="/energie/releves" className="suite" aria-label="Tous les relevés"><Icone nom="droite" taille={19} trait={2} /></Link>}>
           <ul className="lignes">{t.releves.slice(0, 4).map((r) => (
-            <Ligne key={r.id} icone={r.compteur_id === "eau" ? "goutte" : "flamme"} ton={r.compteur_id} titre={quand(r, t.aujourd)} detail={detailReleve(r)}
+            <Ligne key={r.id} icone={r.compteur_id === "eau" ? "goutte" : "flamme"} ton={r.compteur_id} titre={quandComptable(r, t.aujourd)} detail={detailReleve(r)}
               valeur={`${nombre(r.valeur)} ${UNITES[r.compteur_id]}`} puce={r.montant === null ? "départ" : centimes(r.montant)} tonPuce={r.compteur_id} />
           ))}</ul>
         </Carte>
