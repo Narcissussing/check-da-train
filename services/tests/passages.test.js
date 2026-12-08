@@ -137,6 +137,17 @@ test("les horaires de secours PRIM", async (t) => {
     assert.deepEqual(extraireDeparts(resultat), []);
   });
 
+  await t.test("direct vide en service, la grille prend le relais", async () => {
+    const QUAI_A = "STIF:StopPoint:Q:15378:";
+    actions.set(QUAI_A, () => siri([]));
+    actions.set("/v2/navitia/stop_points/stop_point:IDFM:15378/departures", () => ({
+      departures: [horaireNavitia("20261203T163000", "Meaux")],
+    }));
+    const resultat = await recupererProchainsPassages(QUAI_A);
+    assert.equal(resultat.source, "estimated");
+    assert.equal(extraireDeparts(resultat).length, 1);
+  });
+
   await t.test("grille indisponible au démarrage", async () => {
     actions.set(FAUVETTES, erreur("ERR_BAD_RESPONSE", 500));
     actions.set("/v2/navitia/stop_points/stop_point:IDFM:478203/departures", erreur("ERR_BAD_RESPONSE", 503));

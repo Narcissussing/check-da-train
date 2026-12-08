@@ -132,6 +132,9 @@ async function chargerPassages(ref) {
         throw new Error("livraison SIRI invalide");
       }
       const visites = extraireVisites(data);
+      // Le direct répond parfois « OK » mais vide en plein service (bus de
+      // Meaux le matin) : la grille théorique prend alors le relais.
+      if (visites.length === 0) break;
       const horodatage = Date.parse(service.ResponseTimestamp);
       const dernierLive = new Date(Number.isFinite(horodatage) ? horodatage : Date.now()).toISOString();
       derniersPassages.set(ref, { visites, dernierLive });
