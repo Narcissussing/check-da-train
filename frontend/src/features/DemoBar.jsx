@@ -34,6 +34,7 @@ export default function DemoBar({
   boutonsPluie,
   boutonsGym,
   boutonsRetourMeaux,
+  boutonsChauffage = [],
   reinitialiserHref,
   afficherReinitialiser,
 }) {
@@ -66,6 +67,7 @@ export default function DemoBar({
       <GroupeSimple boutons={boutonsPluie} icone={<Icon name="goutte" size={14} />} />
       <GroupeSimple boutons={boutonsGym} icone={<Icon name="haltere" size={14} />} />
       <GroupeSimple boutons={boutonsRetourMeaux} icone={<Icon name="train" size={14} />} />
+      <GroupeSimple boutons={boutonsChauffage} icone={<Icon name="thermometre" size={14} />} />
       {afficherReinitialiser && (
         <Link to={reinitialiserHref} className="barre-demo-bouton barre-demo-reinit">
           Réinitialiser
@@ -88,6 +90,9 @@ DemoBar.propTypes = {
   boutonsPluie: boutonsShape,
   boutonsGym: boutonsShape,
   boutonsRetourMeaux: boutonsShape,
+  boutonsChauffage: PropTypes.arrayOf(
+    PropTypes.shape({ href: PropTypes.string.isRequired, label: PropTypes.string.isRequired, actif: PropTypes.bool }),
+  ),
   reinitialiserHref: PropTypes.string.isRequired,
   afficherReinitialiser: PropTypes.bool.isRequired,
 }

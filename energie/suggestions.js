@@ -34,7 +34,15 @@ export function verifierHoraireSuggestions(c) {
   return (c.horaire && c.debutMois) || (enChauffe(c.date) && c.heure >= "10:00");
 }
 
-export function proposer({ thermostat, consigne, compteurs, releves, rappel }, exterieur, c, mesures = null) {
+export const REPORTS_MINUTES = [30, 60, 180, 360];
+
+export function proposer(etat, exterieur, c, mesures = null) {
+  // Une suggestion reportée revient d'elle-même à l'heure dite, sans relire la base.
+  return toutesSuggestions(etat, exterieur, c, mesures)
+    .filter(s => !(new Date(etat.reports?.[s.id] ?? 0) > c.instant));
+}
+
+function toutesSuggestions({ thermostat, consigne, compteurs, releves, rappel }, exterieur, c, mesures) {
   const suggestions = [];
   if (thermostat?.etat === "acceptee" && consigne === thermostat.consigne_avant) {
     suggestions.push({ id: thermostat.proposition, type: "thermostat", sens: thermostat.sens, avant: consigne, cible: thermostat.consigne_cible, exterieur, acceptee: true });
@@ -68,7 +76,8 @@ async function lireEtat(client, c) {
       (SELECT ARRAY(SELECT id FROM energie.compteurs)) AS compteurs,
       (SELECT ARRAY(SELECT DISTINCT compteur_id FROM energie.releves WHERE date BETWEEN $2 AND $1)) AS releves,
       (SELECT to_jsonb(s) FROM energie.suggestions s WHERE cle = 'thermostat') AS thermostat,
-      EXISTS (SELECT 1 FROM energie.suggestions WHERE cle = $3) AS rappel
+      EXISTS (SELECT 1 FROM energie.suggestions WHERE cle = $3) AS rappel,
+      (SELECT jsonb_object_agg(proposition, jusqua) FROM energie.reports WHERE jusqua > now()) AS reports
   `, [c.date, c.mois + "-01", `releves-${c.mois}`]);
   return etat;
 }
@@ -93,11 +102,19 @@ export async function suggestionsDuFoyer(exterieur, c = contexteSuggestions()) {
   }
 }
 
-export async function repondreSuggestion(client, { id, action, consigne }, exterieur, c) {
+export async function repondreSuggestion(client, { id, action, consigne, minutes }, exterieur, c) {
   const mesures = enChauffe(c.date) ? await journee(c) : null;
   await client.query("SELECT pg_advisory_xact_lock(26021202)");
   const s = proposer(await lireEtat(client, c), exterieur, c, mesures).find(p => p.id === id);
-  if (!s || (s.type === "releves" && action !== "refuser") ||
+  if (s && action === "reporter") {
+    await client.query("DELETE FROM energie.reports WHERE jusqua <= now()");
+    await client.query(`
+      INSERT INTO energie.reports (proposition, jusqua) VALUES ($1, now() + make_interval(mins => $2))
+      ON CONFLICT (proposition) DO UPDATE SET jusqua = EXCLUDED.jusqua
+    `, [s.id, minutes]);
+    return true;
+  }
+  if (!s || (s.type === "releves" && !["refuser", "reporter"].includes(action)) ||
     (action === "accepter" && s.acceptee) || (action === "confirmer" && !s.acceptee)) return false;
   if (action === "confirmer" && consigne !== s.avant) await enregistrerConsigne(client, c.date, c.heure, consigne);
   const changementAttendu = s.sens === "baisser" ? consigne < s.avant : consigne > s.avant;

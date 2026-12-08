@@ -265,7 +265,7 @@ button {
   .rappel-energie:not([hidden]) { opacity: 0; transform: translateY(-4px); }
 }
 
-/* Suggestion de chauffage sur l'iPad mural : le fond s'assombrit, la carte monte. */
+/* Suggestion Énergie (chauffage, relevé du mois) : le fond s'assombrit, la carte monte. */
 .suggestion-voile {
   position: fixed;
   top: 0;
@@ -339,7 +339,7 @@ button {
   white-space: nowrap;
 }
 
-.suggestion-chauffage .rond + strong { flex: 1; text-align: center; }
+.suggestion-chauffage .rond + strong { flex: 1; justify-content: center; }
 .suggestion-chauffage-erreur { min-height: 20px; margin: 4px 0 8px; color: var(--danger); font-size: 0.85rem; }
 .suggestion-chauffage-actions { display: flex; }
 .suggestion-chauffage-actions button { flex: 1; }
@@ -359,6 +359,16 @@ button {
 
 .suggestion-chauffage button:active { transform: scale(0.95); }
 .suggestion-chauffage button:disabled { opacity: 0.5; }
+.suggestion-chauffage-reports {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--texte-muted);
+}
+
+.suggestion-chauffage .suggestion-chauffage-reports button { flex: 1; height: 40px; padding: 0 8px; font-size: 0.9rem; }
+
 .suggestion-chauffage .rond { flex: none; width: 48px; padding: 0; color: var(--texte); font-size: 1.3rem; }
 .suggestion-chauffage .principal { margin-left: 12px; border-color: transparent; background: var(--accent-glow); color: var(--accent); }
 
@@ -372,6 +382,47 @@ button {
   width: 48px;
   padding: 0;
   border: 0;
+}
+
+html.suggestion-ouverte { overflow: hidden; }
+
+/* Compteur à rouleaux : une ligne de chiffre fait 1em, la bande glisse dessous. */
+.rouleau { display: flex; }
+.suggestion-chauffage-mesure strong.rouleau { display: flex; line-height: 1; height: 1em; overflow: hidden; margin: 6px 0; }
+.rouleau-chiffre { display: inline-block; height: 1em; overflow: hidden; }
+.rouleau-bande { display: flex; flex-direction: column; transition: transform 0.7s cubic-bezier(0.3, 1.3, 0.5, 1); }
+.rouleau-bande > span { height: 1em; line-height: 1; }
+@media (prefers-reduced-motion: reduce) { .rouleau-bande { transition: none; } }
+.suggestion-voile, .suggestion-chauffage { touch-action: none; }
+.suggestion-chauffage-compteurs { margin-top: 20px; font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
+
+/* Sur téléphone, la carte devient une feuille qui monte du bas. */
+@media (max-width: 600px) {
+  .suggestion-chauffage {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    margin-left: 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    border-radius: var(--rayon) var(--rayon) 0 0;
+    transform: none;
+    animation-name: suggestion-feuille-entre;
+  }
+  .suggestion-chauffage--sort { animation-name: suggestion-feuille-sort; }
+  .suggestion-chauffage-mesure { flex: 1; width: auto; }
+  .suggestion-chauffage-mesure strong { font-size: 2.6rem; line-height: 52px; }
+}
+
+@keyframes suggestion-feuille-entre {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes suggestion-feuille-sort {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

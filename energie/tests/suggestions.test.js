@@ -68,3 +68,10 @@ test("le rappel du mois ne montre que les compteurs attendus sans relevé", () =
   assert.equal(proposer({ ...etat, rappel: true }, null, soir).length, 0);
   assert.equal(proposer(etat, null, a("2026-12-08T19:00:00Z")).length, 0);
 });
+
+test("une suggestion reportée revient à l'heure dite", () => {
+  const [baisse] = proposer(etat, 0, soir, froid);
+  const reports = { [baisse.id]: "2026-12-02T18:30:00Z" };
+  assert.equal(proposer({ ...etat, reports }, 0, soir, froid).some(s => s.id === baisse.id), false);
+  assert.equal(proposer({ ...etat, reports }, 0, a("2026-12-02T18:31:00Z"), froid).some(s => s.id === baisse.id), true);
+});

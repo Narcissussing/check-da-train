@@ -6,7 +6,7 @@ import { enregistrerConsigne, enTransaction, migrer } from "./base.js";
 import { tableau, verifierIndex } from "./calculs.js";
 import { aujourdhui, estDate, estHeure, heureDe } from "./dates.js";
 import { meteo } from "./meteo.js";
-import { contexteSuggestions, invaliderSuggestions, prochaineFenetre, repondreSuggestion, suggestionsDuFoyer, verifierHoraireSuggestions } from "./suggestions.js";
+import { contexteSuggestions, invaliderSuggestions, prochaineFenetre, REPORTS_MINUTES, repondreSuggestion, suggestionsDuFoyer, verifierHoraireSuggestions } from "./suggestions.js";
 
 const app = express.Router();
 const api = express.Router();
@@ -117,13 +117,15 @@ api.get("/changements", (_req, res) => {
 
 api.post("/suggestions", async (req, res) => {
   const { id, action } = req.body ?? {};
-  if (typeof id !== "string" || !["accepter", "refuser", "confirmer"].includes(action)) throw new Refus("Réponse à vérifier", "action");
+  if (typeof id !== "string" || !["accepter", "refuser", "confirmer", "reporter"].includes(action)) throw new Refus("Réponse à vérifier", "action");
+  const minutes = action === "reporter" ? req.body.minutes : null;
+  if (action === "reporter" && !REPORTS_MINUTES.includes(minutes)) throw new Refus("Durée à vérifier", "minutes");
   const consigne = action === "confirmer" ? nombre(req.body.consigne, "consigne", 30) : null;
   if (action === "confirmer" && (consigne === null || consigne < 5 || !Number.isInteger(consigne * 2))) {
     throw new Refus("Entre 5 et 30 °C, par demi-degré", "consigne");
   }
   const dehors = (await meteo()).actuelle;
-  const fait = await ecrire(client => repondreSuggestion(client, { id, action, consigne }, dehors, contexteSuggestions()), { donnees: action === "confirmer" });
+  const fait = await ecrire(client => repondreSuggestion(client, { id, action, consigne, minutes }, dehors, contexteSuggestions()), { donnees: action === "confirmer" });
   const tableau = await lireTout();
   res.status(fait ? 200 : 409).json({ tableau, erreur: fait ? undefined : "Suggestion déjà traitée ou expirée." });
 });

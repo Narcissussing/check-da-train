@@ -2,15 +2,25 @@ import { useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
 import Icon from '../../components/Icon/Icon'
 import { couleurTemperature } from '../../utils/icons'
+import RouleauDegres from './RouleauDegres'
 
 const DUREE_SORTIE_MS = 500
 const DUREE_MERCI_MS = 1800
 const DUREE_VOILE_MS = 30000
 
-const degres = (n) => `${String(n).replace('.', ',')}°`
+const EST_IPAD = typeof navigator !== 'undefined' && /iPad/.test(navigator.userAgent)
+const NOMS = { chauffage: 'Chauffage', eau: 'Eau' }
 
-// Le fond s'assombrit à l'arrivée, puis s'éclaircit seul : la carte attend sans cacher les trains.
-export default function SuggestionChauffage({ suggestion, endormi, onReponse }) {
+const REPORTS = [[30, '30 min'], [60, '1 h'], [180, '3 h'], [360, '6 h']]
+
+const degres = (n) => `${n.toFixed(1).replace('.', ',')}°`
+
+// Même popup qu'Énergie. Sur l'iPad le fond s'éclaircit seul pour laisser voir les trains, ailleurs il reste jusqu'à la réponse.
+export default function SuggestionChauffage({ suggestion: recue, endormi, onReponse }) {
+  // En démonstration, les réponses restent sur l'écran : rien n'est enregistré.
+  const [demoAcceptee, setDemoAcceptee] = useState(false)
+  const demo = recue?.id.startsWith('demo-')
+  const suggestion = demo && demoAcceptee ? { ...recue, acceptee: true } : recue
   // Fermer la carte la range jusqu'au lendemain ou jusqu'à la prochaine étape.
   const cle = suggestion ? `${suggestion.id}|${suggestion.acceptee}|${new Date().toDateString()}` : null
   const cible = suggestion?.cible
@@ -36,9 +46,17 @@ export default function SuggestionChauffage({ suggestion, endormi, onReponse }) 
   useEffect(() => {
     if (!ouverte || cle === null) return undefined
     setVoile(true)
+    if (!EST_IPAD) return undefined
     const minuterie = setTimeout(() => setVoile(false), DUREE_VOILE_MS)
     return () => clearTimeout(minuterie)
   }, [ouverte, cle])
+
+  // Sur téléphone, la page derrière ne défile pas tant que la feuille est ouverte.
+  useEffect(() => {
+    if (!ouverte || EST_IPAD) return undefined
+    document.documentElement.classList.add('suggestion-ouverte')
+    return () => document.documentElement.classList.remove('suggestion-ouverte')
+  }, [ouverte])
 
   // Le contenu reste affiché pendant l'animation de sortie.
   useEffect(() => {
@@ -53,15 +71,21 @@ export default function SuggestionChauffage({ suggestion, endormi, onReponse }) 
     return () => clearTimeout(minuterie)
   }, [enregistree])
 
-  async function repondre(action) {
+  async function repondre(action, minutes) {
     if (envoi || !ouverte) return
+    if (demo) {
+      if (action === 'accepter') setDemoAcceptee(true)
+      else if (action === 'confirmer') setEnregistree(true)
+      if (action !== 'accepter') setFermee(cle)
+      return
+    }
     setEnvoi(true)
     setErreur(null)
     try {
       const reponse = await fetch('/energie/api/suggestions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: affichee.id, action, consigne }),
+        body: JSON.stringify({ id: affichee.id, action, consigne, minutes }),
       })
       if (reponse.status === 401) {
         window.location.replace('/login?retour=%2F')
@@ -81,14 +105,24 @@ export default function SuggestionChauffage({ suggestion, endormi, onReponse }) 
   }
 
   const fond = (
-    <div className={`suggestion-voile${ouverte && voile ? ' suggestion-voile--visible' : ''}`} aria-hidden="true" onClick={() => setVoile(false)} />
+    <div
+      className={`suggestion-voile${ouverte && voile ? ' suggestion-voile--visible' : ''}`}
+      aria-hidden="true"
+      onClick={() => (EST_IPAD ? setVoile(false) : setFermee(cle))}
+    />
   )
   if (!affichee) return fond
 
   const { acceptee, sens, avant, exterieur } = affichee
-  const etape = enregistree ? 'enregistree' : acceptee ? 'reglage' : 'proposition'
+  const releves = affichee.type === 'releves'
+  const etape = enregistree ? 'enregistree' : releves ? 'releves' : acceptee ? 'reglage' : 'proposition'
 
-  const titre = { proposition: sens === 'baisser' ? 'Baisser le chauffage' : 'Remonter le chauffage', reglage: 'Réglage effectué ?', enregistree: 'Enregistré' }[etape]
+  const titre = {
+    proposition: sens === 'baisser' ? 'Baisser le chauffage' : 'Remonter le chauffage',
+    reglage: 'Réglage effectué ?',
+    enregistree: 'Enregistré',
+    releves: 'Relevé du mois',
+  }[etape]
 
   return (
     <>
@@ -96,14 +130,17 @@ export default function SuggestionChauffage({ suggestion, endormi, onReponse }) 
       <aside className={`suggestion-chauffage${ouverte ? '' : ' suggestion-chauffage--sort'}`} aria-label="Chauffage" aria-live="polite">
         <div className="suggestion-chauffage-contenu" key={etape}>
           <span className="eyebrow">
-            <Icon name={enregistree ? 'coche' : 'thermometre'} size={16} />
+            <Icon name={enregistree ? 'coche' : releves ? 'liste' : 'thermometre'} size={16} />
             {titre}
           </span>
+          {releves ? (
+            <p className="suggestion-chauffage-compteurs">{affichee.compteurs.map((id) => NOMS[id] ?? id).join(' et ')}</p>
+          ) : (
           <div className="suggestion-chauffage-mesures">
             {Number.isFinite(exterieur) && (
               <div className="suggestion-chauffage-mesure">
                 <span>Dehors</span>
-                <strong style={{ color: couleurTemperature(exterieur) }}>{degres(exterieur)}</strong>
+                <RouleauDegres valeur={exterieur} depart={0} style={{ color: couleurTemperature(exterieur) }} />
               </div>
             )}
             <div className="suggestion-chauffage-mesure suggestion-chauffage-maison">
@@ -112,20 +149,32 @@ export default function SuggestionChauffage({ suggestion, endormi, onReponse }) 
                 {etape === 'reglage' && (
                   <button type="button" className="rond" aria-label="Baisser de 0,5 degré" disabled={envoi} onClick={() => setConsigne((c) => Math.max(5, c - 0.5))}>−</button>
                 )}
-                <strong>{degres(etape === 'proposition' ? affichee.cible : consigne)}</strong>
+                <RouleauDegres valeur={etape === 'proposition' ? affichee.cible : consigne} depart={avant} />
                 {etape === 'reglage' && (
                   <button type="button" className="rond" aria-label="Monter de 0,5 degré" disabled={envoi} onClick={() => setConsigne((c) => Math.min(30, c + 0.5))}>+</button>
                 )}
               </div>
             </div>
           </div>
+          )}
           <p className="suggestion-chauffage-erreur" role="alert">{erreur}</p>
           {/* Invisibles une fois enregistré, pour que la carte garde sa hauteur. */}
           <div className="suggestion-chauffage-actions" style={enregistree ? { visibility: 'hidden' } : undefined}>
-            <button type="button" disabled={envoi} onClick={() => repondre('refuser')}>Refuser</button>
-            <button type="button" className="principal" disabled={envoi} onClick={() => repondre(acceptee ? 'confirmer' : 'accepter')}>
-              {acceptee ? 'Enregistrer' : 'Accepter'}
-            </button>
+            <button type="button" disabled={envoi} onClick={() => repondre('refuser')}>{releves ? 'Passer ce mois' : 'Refuser'}</button>
+            {releves ? (
+              <button type="button" className="principal" onClick={() => window.location.assign('/energie')}>Relever</button>
+            ) : (
+              <button type="button" className="principal" disabled={envoi} onClick={() => repondre(acceptee ? 'confirmer' : 'accepter')}>
+                {acceptee ? 'Enregistrer' : 'Accepter'}
+              </button>
+            )}
+          </div>
+          {/* Reporter cache la carte sur l'iPad et le téléphone jusqu'à l'heure choisie. */}
+          <div className="suggestion-chauffage-reports" style={enregistree ? { visibility: 'hidden' } : undefined}>
+            <Icon name="minuteur" size={16} />
+            {REPORTS.map(([minutes, libelle]) => (
+              <button key={minutes} type="button" disabled={envoi} onClick={() => repondre('reporter', minutes)}>{libelle}</button>
+            ))}
           </div>
         </div>
         {!enregistree && (
@@ -141,6 +190,8 @@ export default function SuggestionChauffage({ suggestion, endormi, onReponse }) 
 SuggestionChauffage.propTypes = {
   suggestion: PropTypes.shape({
     id: PropTypes.string.isRequired,
+    type: PropTypes.string,
+    compteurs: PropTypes.arrayOf(PropTypes.string),
     acceptee: PropTypes.bool,
     sens: PropTypes.string,
     avant: PropTypes.number,

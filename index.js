@@ -1119,11 +1119,26 @@ app.get("/api/dashboard", async (req, res) => {
   try {
     const donnees = await calculerDonneesTableauDeBord(req);
     const exterieur = donnees.meteos?.[0]?.current?.temperature_2m;
-    const suggestions = donnees.modeDemo || res.locals.trainsSecours || !suggestionsEnergie ? [] : await suggestionsEnergie(exterieur);
+    const chauffageDemo = donnees.modeDemo && ["baisser", "remonter", "releve"].includes(req.query.chauffage) ? req.query.chauffage : null;
+    const suggestionDemo = chauffageDemo === "releve"
+      ? { id: "demo-releves", type: "releves", compteurs: ["eau", "chauffage"] }
+      : { id: `demo-thermostat-${chauffageDemo}`, type: "thermostat", sens: chauffageDemo, avant: 21.5, cible: chauffageDemo === "baisser" ? 20 : 23, exterieur, acceptee: false };
+    const suggestions = chauffageDemo
+      ? [suggestionDemo]
+      : donnees.modeDemo || res.locals.trainsSecours || !suggestionsEnergie ? [] : await suggestionsEnergie(exterieur);
+    // Les autres boutons de démo gardent les paramètres de l'adresse, seul « chauffage » bascule.
+    const boutonsChauffage = donnees.modeDemo ? ["baisser", "remonter", "releve"].map((cle) => {
+      const params = new URLSearchParams(req.query);
+      if (chauffageDemo === cle) params.delete("chauffage");
+      else params.set("chauffage", cle);
+      return { cle, label: cle === "releve" ? "Relevé du mois" : `Chauffage : ${cle}`, href: `/?${params}`, actif: chauffageDemo === cle };
+    }) : [];
     res.json({
       ...donnees,
+      boutonsChauffage,
+      chauffageDemoActif: chauffageDemo,
       suggestionsEnergie: suggestions.length,
-      suggestionChauffage: suggestions.find((s) => s.type === "thermostat") ?? null,
+      suggestionEnergie: suggestions[0] ?? null,
     });
   } catch (error) {
     console.error(

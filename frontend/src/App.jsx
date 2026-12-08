@@ -34,7 +34,7 @@ export default function App() {
     setDonnees((d) => ({
       ...d,
       suggestionsEnergie: suggestions.length,
-      suggestionChauffage: suggestions.find((s) => s.type === 'thermostat') || null,
+      suggestionEnergie: suggestions[0] || null,
     }))
     chargerRef.current()
   }, [])
@@ -150,6 +150,7 @@ export default function App() {
             boutonsPluie={donnees.boutonsPluie}
             boutonsGym={donnees.boutonsGym}
             boutonsRetourMeaux={donnees.boutonsRetourMeaux}
+            boutonsChauffage={donnees.boutonsChauffage}
             reinitialiserHref="/?demo=1"
             afficherReinitialiser={Boolean(
               donnees.meteoDemoActif ||
@@ -157,6 +158,7 @@ export default function App() {
                 donnees.serviceDemoActif ||
                 donnees.retardDemoActif ||
                 donnees.horairesDemoActif ||
+                donnees.chauffageDemoActif ||
                 donnees.pluieDemoActif ||
                 donnees.gymDemoActif ||
                 donnees.retourMeauxDemoActif,
@@ -225,13 +227,12 @@ export default function App() {
         busRetour={donnees.busRetour}
         busVersOnAir={donnees.busVersOnAir}
       />
-      {EST_IPAD && (
-        <SuggestionChauffage
-          suggestion={donnees.suggestionChauffage}
+      <SuggestionChauffage
+          key={donnees.chauffageDemoActif ?? 'reel'}
+          suggestion={donnees.suggestionEnergie}
           endormi={estHorsLigne}
           onReponse={suivreSuggestions}
         />
-      )}
     </SleepModeProvider>
   )
 }
