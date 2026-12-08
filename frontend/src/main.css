@@ -672,6 +672,11 @@ button {
   height: 80vh;
 }
 
+/* La zone de tirage couvre tout le popup, même quand la liste est vide. */
+.bus-tirage-zone {
+  min-height: 100%;
+}
+
 /* Tirer pour rafraîchir : le bus arrive avec le doigt, roule pendant le
    chargement puis repart vers la droite. */
 .bus-tirage {
