@@ -76,7 +76,7 @@ export function estWeekendParis(date = new Date()) {
 
 // === Départs trains Ligne P & perturbations trafic ===
 
-function extraireHoraires(visite) {
+export function extraireHoraires(visite) {
   const trajet = visite?.MonitoredVehicleJourney?.MonitoredCall;
   const estUnDepart = Boolean(trajet?.ExpectedDepartureTime);
 

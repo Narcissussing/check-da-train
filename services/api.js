@@ -1,5 +1,5 @@
 import axios from "axios";
-import { dateISOParis, destinationVisite, extraireVisites, horairesFuturs } from "./utils.js";
+import { dateISOParis, destinationVisite, extraireHoraires, extraireVisites, horairesFuturs } from "./utils.js";
 
 const IDFM_API_KEY = process.env.IDFM_API_KEY;
 
@@ -10,6 +10,7 @@ const URLs = {
 const TIMEOUT_MS = 10_000;
 const TIMEOUT_PASSAGES_MS = 4_000;
 const PAUSE_DIRECT_MS = 30_000;
+const HORIZON_VIDE_MS = 60 * 60_000;
 
 // === Clients HTTP ===
 
@@ -118,6 +119,7 @@ async function recupererHorairesTheoriques(ref) {
 async function chargerPassages(ref) {
   // Après un échec, l'arrêt passe directement au secours pendant 30 s.
   const directEnPause = Date.now() < (pausesDirect.get(ref) ?? 0);
+  let videLive = null;
   for (let tentative = 1; !directEnPause && tentative <= 2; tentative += 1) {
     try {
       const { data } = await idfmClient.get("/stop-monitoring", {
@@ -134,9 +136,12 @@ async function chargerPassages(ref) {
       const visites = extraireVisites(data);
       // Le direct répond parfois « OK » mais vide en plein service (bus de
       // Meaux le matin) : la grille théorique prend alors le relais.
-      if (visites.length === 0) break;
       const horodatage = Date.parse(service.ResponseTimestamp);
       const dernierLive = new Date(Number.isFinite(horodatage) ? horodatage : Date.now()).toISOString();
+      if (visites.length === 0) {
+        videLive = dernierLive;
+        break;
+      }
       derniersPassages.set(ref, { visites, dernierLive });
       return envelopperPassages(visites, "live", dernierLive);
     } catch (error) {
@@ -166,6 +171,11 @@ async function chargerPassages(ref) {
     }
   } else if (visites.length === 0) {
     visites = horairesFuturs(await recupererHorairesTheoriques(ref));
+  }
+  // Un direct vide sans passage prévu dans l'heure est une vraie fin de service.
+  const limite = Date.now() + HORIZON_VIDE_MS;
+  if (videLive && !visites.some((visite) => Date.parse(extraireHoraires(visite).heure) <= limite)) {
+    return envelopperPassages([], "live", videLive);
   }
   return envelopperPassages(visites, visites.length ? "estimated" : null, precedent?.dernierLive ?? null);
 }
