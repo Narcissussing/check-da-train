@@ -948,7 +948,7 @@ async function calculerDonneesTableauDeBord(req) {
       : null;
     const trainEnSecours = !trilportLive || !meauxLive;
     let gymDonneesDisponibles = !trainEnSecours || (departsAller.length > 0 && departsRetour.length > 0);
-    let bornesGym = { avecAttendus: !trainEnSecours };
+    let bornesGym = { avecAttendus: !trainEnSecours, allerCible: "18h30" };
     if (gymDemoActif || horairesDemoActif) {
       const donneesDemo = creerTrainsGymDemo(gymDemoActif ?? "plein", sourceDemo);
       departsAllerGym = donneesDemo.departsAller;

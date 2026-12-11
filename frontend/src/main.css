@@ -994,6 +994,20 @@ html.suggestion-ouverte { overflow: hidden; }
   color: var(--texte-muted);
 }
 
+/* Bus en retard : il peut rattraper son retard, l'heure peut avancer à tout moment. */
+.bus-depart-salle-instable .bus-depart-salle-valeur,
+.bus-depart-salle-instable .bus-depart-salle-compte {
+  color: var(--avertissement);
+  animation: clignoter 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bus-depart-salle-instable .bus-depart-salle-valeur,
+  .bus-depart-salle-instable .bus-depart-salle-compte {
+    animation: clignoter-restrained 2.8s ease-in-out infinite;
+  }
+}
+
 .bus-rail {
   position: absolute;
   top: 1rem;

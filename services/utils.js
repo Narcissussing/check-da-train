@@ -289,7 +289,10 @@ export const DESCENTE_PAR_LIGNE = {
 
 // Rangement matériel/casier/sac/sortie de la salle, avant même de commencer
 // la marche vers l'arrêt de bus (compte à rebours "Partir de la salle").
-const BUFFER_ARRET_ENTRAINEMENT_MINUTES = 4;
+const BUFFER_ARRET_ENTRAINEMENT_MINUTES = 5;
+
+// La marche de la salle vers l'arrêt prend une minute de plus qu'à l'aller.
+const MARCHE_RETOUR_EN_PLUS_MINUTES = 1;
 
 // StopPoint IDFM de chaque quai de départ à Gare de Meaux, pour la
 // direction Meaux → On Air.
@@ -388,7 +391,7 @@ export function construireBusRetour(donneesDeparts, dataMeaux, trainsRetour = []
       const retardNiveau =
         retardMeaux >= 10 ? "fort" : retardMeaux >= 5 ? "moyen" : undefined;
 
-      const marcheMinutes = descente.minutes;
+      const marcheMinutes = descente.minutes + MARCHE_RETOUR_EN_PLUS_MINUTES;
       // Vrai quand la marche jusqu'à l'arrêt dure plus longtemps que le
       // temps restant avant le départ du bus : impossible à attraper à
       // pied, signal visuel urgent (voir bus-vers-onair-marche-temps /
@@ -815,6 +818,8 @@ export function construireTrajetsGym(
     heureMax = "23h59",
     // Désactivé en démo, la fenêtre y est élargie à la journée entière.
     avecAttendus = true,
+    // Heure prévue du seul train aller proposé (null pour tous).
+    allerCible = null,
   } = options;
 
   const scooterMs = scooterMinutes * MINUTE_EN_MS;
@@ -832,7 +837,12 @@ export function construireTrajetsGym(
   const allersAttendus = avecAttendus
     ? creerTrainsAttendus(borneMinEffective, borneMax, MINUTES_ALLER_ATTENDUES)
     : [];
-  const allersViables = fusionnerAvecAttendus(allersLive, allersAttendus);
+  const cibleMs = allerCible ? construireDateLocale(allerCible).getTime() : null;
+  const allersViables = fusionnerAvecAttendus(allersLive, allersAttendus).filter(
+    (aller) =>
+      cibleMs === null ||
+      Math.abs(new Date(aller.heurePrevue ?? aller.heure).getTime() - cibleMs) < MINUTE_EN_MS,
+  );
 
   const retoursAttendus = avecAttendus
     ? creerTrainsRetourAttendus(borneMin, estWeekendParis(new Date(borneMin)))

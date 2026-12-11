@@ -15,7 +15,7 @@ function formaterCompteARebours(msRestants) {
   return `${minutes}:${String(secondes).padStart(2, '0')}`
 }
 
-export default function BusDepartSalle({ cible, maintenant, estime }) {
+export default function BusDepartSalle({ cible, maintenant, estime, enRetard = false }) {
   if (!cible) {
     return (
       <div className="bus-depart-salle">
@@ -34,7 +34,7 @@ export default function BusDepartSalle({ cible, maintenant, estime }) {
   const passe = cibleMs <= maintenant
 
   return (
-    <div className={`bus-depart-salle${passe ? ' bus-depart-salle-passe' : ''}`}>
+    <div className={`bus-depart-salle${passe ? ' bus-depart-salle-passe' : enRetard ? ' bus-depart-salle-instable' : ''}`}>
       <span className="bus-depart-salle-libelle">Lâcher les machines</span>
       <span className="bus-depart-salle-heure-groupe">
         <strong className="bus-depart-salle-valeur">{formaterHeureDepartSalle(cible)}<MentionEstimee visible={estime} /></strong>
@@ -50,5 +50,6 @@ export default function BusDepartSalle({ cible, maintenant, estime }) {
 BusDepartSalle.propTypes = {
   cible: PropTypes.string,
   estime: PropTypes.bool,
+  enRetard: PropTypes.bool,
   maintenant: PropTypes.number.isRequired,
 }

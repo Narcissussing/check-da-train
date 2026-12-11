@@ -54,7 +54,7 @@ export default function BusRowRetour({ bus, ouvert, onToggle, maintenant, sortie
         </div>
 
         <div className="bus-rentre-anim bus-rentre-anim-compte">
-          <BusDepartSalle cible={bus.momentArretSalle} estime={bus.source === 'estimated'} maintenant={maintenant} />
+          <BusDepartSalle cible={bus.momentArretSalle} estime={bus.source === 'estimated'} enRetard={bus.retardHayette > 0} maintenant={maintenant} />
         </div>
       </button>
     </li>
