@@ -445,6 +445,65 @@ export function construireBusRetour(donneesDeparts, dataMeaux, trainsRetour = []
   return [...partis, ...aVenir.slice(0, 8)];
 }
 
+// === Bus Sortie — Église / Trilport → Georges Claude et Gare de Meaux ===
+
+// Quai d'Église / Trilport côté Meaux (l'autre quai, 4953, part vers La Ferté et Germigny).
+export const STOPPOINT_EGLISE_TRILPORT = "STIF:StopPoint:Q:4954:";
+
+// Lignes qui passent par Georges Claude, avec la durée théorique depuis Église.
+// 2333 et 2335 ne roulent que quelques jours en période scolaire.
+const LIGNES_SORTIE = {
+  C00941: { nom: "2406", couleur: "#ff1400", texte: "#ffffff", vers: "Gare de Meaux", duree: 15 },
+  C00898: { nom: "2315", couleur: "#3c91dc", texte: "#ffffff", vers: "Georges Claude", duree: 5 },
+  C02232: { nom: "2333", couleur: "#00643c", texte: "#ffffff", vers: "Georges Claude", duree: 5 },
+  C00899: { nom: "2335", couleur: "#3c91dc", texte: "#ffffff", vers: "Georges Claude", duree: 5 },
+};
+
+// Lignes mises en avant, une colonne chacune.
+const LIGNES_SORTIE_PRINCIPALES = ["2406", "2315"];
+
+function versBusSortie(data) {
+  const visites = extraireVisites(data);
+  return extraireDeparts(data).map((depart, index) => {
+    const code = visites[index]?.MonitoredVehicleJourney?.LineRef?.value?.match(/C\d+/u)?.[0];
+    const ligne = LIGNES_SORTIE[code];
+    if (!ligne || !depart.heure) return null;
+    return {
+      ...depart,
+      id: `${ligne.nom}-${depart.heurePrevue ?? depart.heure}`,
+      destination: ligne.vers,
+      ligne: ligne.nom,
+      couleur: ligne.couleur,
+      couleurTexte: ligne.texte,
+      arriveeFormatee: formaterHeure(new Date(new Date(depart.heure).getTime() + ligne.duree * MINUTE_EN_MS)),
+    };
+  }).filter(Boolean);
+}
+
+// Le direct ne voit qu'environ 40 min devant : la grille complète la suite, ligne par ligne.
+export function construireBusSortie(data, theorique = null, limite = 8) {
+  const direct = versBusSortie(data);
+  const dernierDirect = new Map();
+  direct.forEach((bus) => {
+    const t = new Date(bus.heure).getTime();
+    dernierDirect.set(bus.ligne, Math.max(dernierDirect.get(bus.ligne) ?? 0, t));
+  });
+  const suite = versBusSortie(theorique).filter(
+    (bus) => new Date(bus.heure).getTime() > (dernierDirect.get(bus.ligne) ?? 0) + 2 * MINUTE_EN_MS,
+  );
+  const tous = [...direct, ...suite]
+    .filter((bus) => bus.dansXMin >= -1)
+    .sort((a, b) => new Date(a.heure) - new Date(b.heure));
+
+  const principaux = LIGNES_SORTIE_PRINCIPALES.map((nom) => {
+    const ligne = Object.values(LIGNES_SORTIE).find((l) => l.nom === nom);
+    return tous.find((bus) => bus.ligne === nom) ?? {
+      id: `${nom}-aucun`, ligne: nom, couleur: ligne.couleur, couleurTexte: ligne.texte, destination: ligne.vers, vide: true,
+    };
+  });
+  return { principaux, liste: tous.slice(0, limite) };
+}
+
 // === Bus Hayette — Meaux → On Air ===
 
 // Chaque passage est filtré par son code de ligne réel, pas seulement par

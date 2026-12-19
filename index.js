@@ -6,6 +6,7 @@ import { connexionFamille } from "./famille/connexion.js";
 
 import {
   recupererProchainsPassages,
+  recupererHorairesTheoriques,
   recupererDonneesMeteo,
   recupererInfosTrafic,
 } from "./services/api.js";
@@ -23,7 +24,9 @@ import {
   estDimancheParis,
   construireBusRetour,
   construireBusVersOnAir,
+  construireBusSortie,
   STOPPOINTS_QUAIS_MEAUX,
+  STOPPOINT_EGLISE_TRILPORT,
 } from "./services/utils.js";
 
 const app = express();
@@ -669,6 +672,8 @@ async function calculerDonneesTableauDeBord(req) {
       resultatBusFauvettes,
       resultatBusSaintsPeres,
       resultatBusMeaux,
+      resultatBusEglise,
+      resultatGrilleEglise,
       ...resultatsQuaisMeaux
     ] = await Promise.allSettled([
       recupererProchainsPassages("STIF:StopArea:SP:43161:"),
@@ -684,6 +689,8 @@ async function calculerDonneesTableauDeBord(req) {
       // sortante (opposée à Meaux).
       recupererProchainsPassages("STIF:StopPoint:Q:10863:"),
       recupererProchainsPassages("STIF:StopPoint:Q:19851:"),
+      recupererProchainsPassages(STOPPOINT_EGLISE_TRILPORT),
+      recupererHorairesTheoriques(STOPPOINT_EGLISE_TRILPORT),
       ...quaisMeaux.map(([, ref]) => recupererProchainsPassages(ref)),
     ]);
 
@@ -926,6 +933,16 @@ async function calculerDonneesTableauDeBord(req) {
             phaseServiceActuelle,
           );
 
+    const busSortie = construireBusSortie(
+      donneesBus(resultatBusEglise),
+      { source: "estimated", Siri: { ServiceDelivery: { StopMonitoringDelivery: [{ MonitoredStopVisit: resultatGrilleEglise.value ?? [] }] } } },
+    );
+    const statutSortie = statutService(
+      busSortie.liste,
+      resultatBusEglise.value?.source === "live",
+      phaseServiceActuelle,
+    );
+
     const statutDeparts = statutService(
       departsTrilportDepart,
       modeDemo || trilportLive,
@@ -1049,6 +1066,7 @@ async function calculerDonneesTableauDeBord(req) {
         ["fauvettes", resultatBusFauvettes],
         ["saintsPeres", resultatBusSaintsPeres],
         ["busMeaux", resultatBusMeaux],
+        ["eglise", resultatBusEglise],
         ...quaisMeaux.map(([quai], index) => [`quai${quai}`, resultatsQuaisMeaux[index]]),
       ].map(([arret, resultat]) => [arret, {
         source: resultat.value?.source ?? null,
@@ -1056,6 +1074,8 @@ async function calculerDonneesTableauDeBord(req) {
       }])),
       busRetour,
       busVersOnAir,
+      busSortie,
+      statutSortie,
       texteAlerte,
       detailAlerte: detailAlerteAvecDates,
       statutDeparts,
@@ -1100,6 +1120,8 @@ function donneesTableauDeBordErreur(error) {
     departsRetourEntete: [],
     busRetour: [],
     busVersOnAir: [],
+    busSortie: { principaux: [], liste: [] },
+    statutSortie: "indisponible",
     statutRetourMeaux: "indisponible",
     texteAlerte: null,
     detailAlerte: null,

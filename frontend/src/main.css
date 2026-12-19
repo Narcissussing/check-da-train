@@ -27,6 +27,9 @@
   --danger: #f2555a;
   --danger-doux: #f79a9d;
   --info: #5b9fef;
+  /* Sortie : deux tons froids voisins, un par ligne. */
+  --sortie-2406: #4fc4cf;
+  --sortie-2315: #8b9cf7;
 
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 
@@ -58,6 +61,8 @@
   --danger: #d8393e;
   --danger-doux: #b52e32;
   --info: #2563eb;
+  --sortie-2406: #0e8a96;
+  --sortie-2315: #5161d6;
 
   --ombre: 0 16px 40px rgba(13, 17, 23, 0.08);
 }
@@ -242,27 +247,6 @@ button {
 .badge-demo:focus-visible {
   border-color: var(--accent);
   color: var(--texte);
-}
-
-.rappel-energie {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: var(--rayon-sm);
-  background: var(--accent-glow);
-  color: var(--texte);
-  font-weight: 700;
-  text-decoration: none;
-  transition: opacity .2s, transform .2s, display .2s allow-discrete;
-}
-
-.rappel-energie span { margin-left: 8px; color: var(--accent); }
-.rappel-energie:active { transform: scale(.96); }
-.rappel-energie[hidden] { display: none; opacity: 0; transform: translateY(-4px); }
-@starting-style {
-  .rappel-energie:not([hidden]) { opacity: 0; transform: translateY(-4px); }
 }
 
 /* Suggestion Énergie (chauffage, relevé du mois) : le fond s'assombrit, la carte monte. */
@@ -692,8 +676,181 @@ html.suggestion-ouverte { overflow: hidden; }
 }
 
 /* Arrivée (iPad) vs Rentre+bus (mobile) : une seule des deux à la fois. */
-.grille-principale .carte-rentre-mobile {
+.grille-principale .carte-rentre-mobile,
+.grille-principale .carte-sortie-mobile {
   display: none;
+}
+
+/* Sortie (téléphone) : 2406 et 2315 côte à côte, la liste complète sous Voir plus. */
+.sortie-colonnes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-column-gap: 1rem;
+  margin-top: 0.7rem;
+}
+
+.sortie-colonne {
+  min-width: 0;
+}
+
+.sortie-colonne-tete {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.sortie-pastille {
+  flex: none;
+}
+
+.sortie-destination {
+  min-width: 0;
+  margin-left: 0.45rem;
+  overflow: hidden;
+  color: var(--texte-muted);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Même hauteur avec ou sans bus, pour que les deux colonnes restent alignées. */
+.sortie-colonne-corps,
+.sortie-vide {
+  min-height: 3.6rem;
+}
+
+.sortie-colonne-corps {
+  animation: sortie-monte 0.45s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.sortie-heure {
+  margin-top: 0.4rem;
+  color: var(--texte);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sortie-ligne-2406 .sortie-heure {
+  color: var(--sortie-2406);
+}
+
+.sortie-ligne-2315 .sortie-heure {
+  color: var(--sortie-2315);
+}
+
+.sortie-pied {
+  display: flex;
+  align-items: baseline;
+  margin-top: 0.25rem;
+  color: var(--texte-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.sortie-pied .train-ponct-inline {
+  margin-left: 0.4rem;
+}
+
+.sortie-vide {
+  display: flex;
+  align-items: center;
+  margin-top: 0.4rem;
+  color: var(--texte-dim);
+  font-size: 0.85rem;
+}
+
+.sortie-ligne > .sortie-pastille {
+  align-self: center;
+}
+
+/* Largeur fixe, avec ou sans « Estimé », pour aligner les pastilles. */
+.sortie-ligne > .train-detail-heure {
+  flex: none;
+  width: 5.4rem;
+  white-space: nowrap;
+}
+
+/* L'en-tête replie la carte ; la hauteur glisse dans les deux sens. */
+.sortie-entete {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  align-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: margin-bottom 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.carte-sortie.repliee .sortie-entete {
+  margin-bottom: 0;
+}
+
+.sortie-entete:active .eyebrow {
+  transform: scale(0.97);
+}
+
+.sortie-entete .eyebrow {
+  transition: transform 0.12s ease-out;
+}
+
+.sortie-entete-chevron {
+  margin-left: auto;
+  color: var(--texte-muted);
+  transform: rotate(180deg);
+  transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.carte-sortie.repliee .sortie-entete-chevron {
+  transform: rotate(0deg);
+}
+
+.sortie-repli {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.4s cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 0.3s ease-out;
+}
+
+.carte-sortie.repliee .sortie-repli {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.25s cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 0.15s ease-out;
+}
+
+.sortie-repli-interieur {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sortie-repli,
+  .carte-sortie.repliee .sortie-repli,
+  .sortie-entete-chevron {
+    transition-property: opacity;
+  }
+}
+
+@keyframes sortie-monte {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sortie-colonne-corps {
+    animation-name: none;
+  }
 }
 
 /* ──────────────────────────────────────────
@@ -3742,7 +3899,8 @@ html.suggestion-ouverte { overflow: hidden; }
   .grille-principale .carte-arrivee-classique {
     display: none;
   }
-  .grille-principale .carte-rentre-mobile {
+  .grille-principale .carte-rentre-mobile,
+  .grille-principale .carte-sortie-mobile {
     display: flex;
   }
   .illustration-train-flottante {

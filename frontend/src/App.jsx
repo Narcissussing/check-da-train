@@ -7,6 +7,7 @@ import TrainIllustration from './features/traffic/TrainIllustration'
 import TrainCard from './features/trains/TrainCard'
 import GymCard from './features/gym/GymCard'
 import BusPopup from './features/bus/BusPopup'
+import SortieCard from './features/bus/SortieCard'
 import SuggestionChauffage from './features/energie/SuggestionChauffage'
 import DemoBar from './features/DemoBar'
 import useDisclosure from './hooks/useDisclosure'
@@ -128,13 +129,6 @@ export default function App() {
         }}
       />
       <main id="dashboard-content" className="page">
-        <a
-          href="/energie"
-          className="rappel-energie"
-          hidden={!donnees.suggestionsEnergie}
-        >
-          Énergie <span>{donnees.suggestionsEnergie}</span>
-        </a>
         <div className="illustration-train-flottante">
           <div className="illustration-train-flottante-interieur">
             <TrainIllustration niveauTrafic={donnees.niveauTrafic} phaseServiceActuelle={donnees.phaseServiceActuelle} />
@@ -193,6 +187,7 @@ export default function App() {
               statut={donnees.statutRetourMeaux}
               onOuvrirBus={busPopup.show}
             />
+            <SortieCard busSortie={donnees.busSortie} statut={donnees.statutSortie ?? 'indisponible'} />
           </section>
         )}
 

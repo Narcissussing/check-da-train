@@ -80,7 +80,7 @@ function adapterHoraire(passage) {
   };
 }
 
-async function recupererHorairesTheoriques(ref) {
+export async function recupererHorairesTheoriques(ref) {
   const cache = horairesTheoriques.get(ref);
   if (cache && Date.now() - cache.recuA < CACHE_THEORIQUE_MS) return cache.visites;
 
