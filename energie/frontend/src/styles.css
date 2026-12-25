@@ -51,6 +51,13 @@ button.marque:active { scale: .97; }
 
 main { flex: 1; width: 100%; max-width: 1305px; margin: 0 auto; padding: 34px 48px 44px; display: flex; flex-direction: column; gap: 20px; view-transition-name: contenu; }
 ::view-transition-group(root) { animation: none; }
+/* Au changement d'onglet, seul le contenu part en fondu : l'en-tête et la barre d'onglets restent nets, au-dessus de l'ancienne page. */
+.entete { view-transition-name: entete; }
+.onglets { view-transition-name: onglets; }
+::view-transition-old(root), ::view-transition-new(root),
+::view-transition-group(entete), ::view-transition-old(entete), ::view-transition-new(entete),
+::view-transition-group(onglets), ::view-transition-old(onglets), ::view-transition-new(onglets) { animation: none; }
+::view-transition-old(entete), ::view-transition-old(onglets) { display: none; }
 ::view-transition-old(contenu) { animation: part .14s ease-out both; }
 ::view-transition-new(contenu) { animation: none; }
 @keyframes part { to { opacity: 0; } }
