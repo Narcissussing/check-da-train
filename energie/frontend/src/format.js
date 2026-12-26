@@ -7,9 +7,12 @@ const ENTIER = nf(0, 0);
 const DEUX = nf(2, 2);
 const LIBRE = nf(0, 3);
 const UN = nf(0, 1);
+const DEUX_MAX = nf(0, 2);
 
 export const nombre = (v) => LIBRE.format(v);
 export const dixieme = (v) => UN.format(v);
+// Valeur courte pour un graphique : une décimale, deux sous 1 (0,18 m³ par jour reste lisible).
+export const court = (v) => (Math.abs(v) >= 1 ? UN.format(v) : DEUX_MAX.format(v));
 export const euros = (v) => `${ENTIER.format(v)} €`;
 export const centimes = (v) => `${v === 0 ? "0" : DEUX.format(v)} €`;
 export const degres = (v) => `${UN.format(v)} °C`;

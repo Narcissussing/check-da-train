@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { appeler } from "../api.js";
 import { NOMS, UNITES, centimes, degres, heureParis, jourDe, lireNombre, moment, nombre, quand } from "../format.js";
 import Calendrier from "./Calendrier.jsx";
@@ -14,10 +14,58 @@ function calculer(t, type, date, heure, texte) {
   return { avant, ecart, montant: ecart !== null && ecart >= 0 && prix ? ecart * prix : null };
 }
 
-function Champ({ t, type, date, heure, texte, onChange, erreur }) {
-  const { avant, ecart, montant } = calculer(t, type, date, heure, texte);
+// Saisie sans espaces : kWh entiers, m³ avec les trois chiffres des litres.
+const DECIMALES = { chauffage: 0, eau: 3 };
+const enSaisie = (type, v) => (DECIMALES[type] ? v.toFixed(DECIMALES[type]).replace(".", ",") : String(Math.round(v)));
+
+// Index probable maintenant : celui du compteur en direct, qui avance depuis la lecture du tableau.
+function prevu(t, type, date, modifier) {
+  const c = t.compteurs?.[type];
+  if (modifier || !c || date !== t.aujourd) return null;
+  return c.index + (c.parSeconde * (Date.now() - (t.recu ?? Date.now()))) / 1000;
+}
+
+// Chiffres de tête communs au dernier relevé et à l'index probable : ils ne peuvent pas avoir changé.
+function teteCommune(a, b) {
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return i;
+}
+
+function Champ({ t, type, date, heure, texte, onChange, erreur, probable, prerempli, onPrerempli }) {
+  const saisie = useRef(null);
+  const intact = prerempli !== null && texte === prerempli;
+  const { avant, ecart, montant } = calculer(t, type, date, heure, intact ? "" : texte);
   const detail = ecart === null || ecart < 0 ? (avant ? quand(avant, t.aujourd) : "départ") : `+${nombre(Math.round(ecart * 1000) / 1000)} ${UNITES[type]}`;
   const deuxLignes = erreur || montant !== null;
+  const indice = probable ?? avant?.valeur;
+  const entiers = probable !== null ? String(Math.floor(probable)).length : null;
+
+  // À l'entrée dans un champ vide : l'index probable, ses chiffres de tête gardés, la fin sélectionnée pour être retapée.
+  function entrer() {
+    if (texte || probable === null) return;
+    const propose = enSaisie(type, probable);
+    const garde = avant ? teteCommune(enSaisie(type, avant.valeur), propose) : 0;
+    if (garde === 0) return;
+    onPrerempli(propose);
+    onChange(propose);
+    requestAnimationFrame(() => saisie.current?.setSelectionRange(garde, propose.length));
+  }
+
+  // Le champ quitté sans rien taper redevient vide : une estimation n'est jamais enregistrée.
+  function sortir() {
+    if (intact) onChange("");
+    onPrerempli(null);
+  }
+
+  // Eau : la virgule se pose seule après les m³, comme la barre d'une date d'expiration.
+  function taper(valeur) {
+    let v = valeur.replace(".", ",").replace(/,+/g, ",");
+    const ajout = intact || v.length > texte.length;
+    if (DECIMALES[type] && ajout && entiers && /^\d+$/.test(v) && v.length === entiers) v += ",";
+    onChange(v);
+  }
+
   return (
     <label className={`champ champ--${type}${erreur ? " champ--erreur" : ""}${deuxLignes ? " champ--double" : ""}`}>
       <Tuile nom={type === "chauffage" ? "flamme" : "goutte"} ton={`${type}-plein`} />
@@ -25,7 +73,7 @@ function Champ({ t, type, date, heure, texte, onChange, erreur }) {
         <span className="champ__haut">
           <b>{NOMS[type]}</b>
           <span className="champ__saisie">
-            <input inputMode="decimal" autoComplete="off" name={type} aria-label={`${NOMS[type]}, en ${UNITES[type]}`} value={texte} onChange={(e) => onChange(e.target.value)} placeholder={avant ? nombre(avant.valeur) : "0"} aria-invalid={!!erreur} />
+            <input ref={saisie} inputMode="decimal" autoComplete="off" name={type} aria-label={`${NOMS[type]}, en ${UNITES[type]}`} value={texte} onChange={(e) => taper(e.target.value)} onFocus={entrer} onBlur={sortir} placeholder={indice !== undefined && indice !== null ? nombre(DECIMALES[type] ? Math.round(indice * 1000) / 1000 : Math.round(indice)) : "0"} aria-invalid={!!erreur} />
             <small>{UNITES[type]}</small>
           </span>
         </span>
@@ -55,26 +103,30 @@ export default function Formulaire({ t, modifier, compteurs, onEnregistre, onSup
   const [heure, setHeure] = useState(modifier ? modifier.heure ?? "" : heureParis());
   const [choisie, setChoisie] = useState(false);
   const [textes, setTextes] = useState({ chauffage: "", eau: "", ...(modifier && { [modifier.compteur_id]: nombre(modifier.valeur) }) });
+  const [prerempli, setPrerempli] = useState({ chauffage: null, eau: null });
   const [reglage, setReglage] = useState(null);
   const consigne = reglage ?? t.consigne ?? 20;
   const [erreur, setErreur] = useState(null);
   const [envoi, setEnvoi] = useState(false);
   const types = modifier ? [modifier.compteur_id] : compteurs ?? ["chauffage", "eau"];
   const change = !compteurs && reglage !== null && consigne !== t.consigne;
-  const pret = types.some((k) => textes[k].trim()) || (!modifier && change);
+  // Un champ prérempli et laissé tel quel compte comme vide.
+  const tape = (k) => (textes[k] === prerempli[k] ? "" : textes[k]);
+  const pret = types.some((k) => tape(k).trim()) || (!modifier && change);
 
   async function envoyer(e) {
     e.preventDefault();
     if (envoi) return;
-    const faux = types.find((k) => Number.isNaN(lireNombre(textes[k])));
+    const faux = types.find((k) => Number.isNaN(lireNombre(tape(k))));
     if (faux) return setErreur({ champ: faux, message: "Des chiffres seulement" });
     setEnvoi(true);
     setErreur(null);
     try {
       const reponse = modifier
-        ? await appeler(`releves/${modifier.id}`, "PUT", { valeur: lireNombre(textes[modifier.compteur_id]) })
-        : await appeler("releves", "POST", { date, heure: choisie ? heure || null : null, chauffage: lireNombre(textes.chauffage), eau: lireNombre(textes.eau), consigne: change ? consigne : null });
+        ? await appeler(`releves/${modifier.id}`, "PUT", { valeur: lireNombre(tape(modifier.compteur_id)) })
+        : await appeler("releves", "POST", { date, heure: choisie ? heure || null : null, chauffage: lireNombre(tape("chauffage")), eau: lireNombre(tape("eau")), consigne: change ? consigne : null });
       setTextes({ chauffage: "", eau: "" });
+      setPrerempli({ chauffage: null, eau: null });
       setDate(t.aujourd);
       setHeure(heureParis());
       setChoisie(false);
@@ -103,6 +155,7 @@ export default function Formulaire({ t, modifier, compteurs, onEnregistre, onSup
       <div className="saisies">
         {types.map((k) => (
           <Champ key={k} t={t} type={k} date={date} heure={heure} texte={textes[k]} erreur={erreur?.champ === k ? erreur.message : null}
+            probable={prevu(t, k, date, modifier)} prerempli={prerempli[k]} onPrerempli={(v) => setPrerempli((s) => ({ ...s, [k]: v }))}
             onChange={(v) => { setTextes((s) => ({ ...s, [k]: v })); setErreur(null); }} />
         ))}
         {!modifier && !compteurs && <ReglageConsigne actuelle={t.consigne} consigne={consigne} onChange={setReglage} />}

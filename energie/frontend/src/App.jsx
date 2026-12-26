@@ -103,7 +103,7 @@ export default function App() {
 
   const recevoir = useCallback(tableau => {
     generation.current++;
-    setT(tableau);
+    setT({ ...tableau, recu: Date.now() });
     setErreur(null);
   }, []);
   const charger = useCallback(async () => {
